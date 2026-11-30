@@ -1,17 +1,33 @@
+{{- /*
+Deux StorageClass sur le même partage NFS, mêmes options de montage :
+- storageClassName (par défaut du cluster) : plateforme (minio, logto, mongo...),
+  reclaimPolicy Retain : un volume supprimé par erreur reste sur le NAS.
+- clients.storageClassName : bases des projets clients (client-services),
+  reclaimPolicy Delete : supprimer une base efface aussi son dossier sur le NAS
+  (le driver nfs.csi.k8s.io supprime le sous-dossier du volume). Voir #42.
+*/ -}}
+{{- $classes := list (dict "name" .Values.storageClassName "default" .Values.default "reclaim" "Retain") -}}
+{{- if .Values.clients.enabled -}}
+{{- $classes = append $classes (dict "name" (required "clients.storageClassName est requis" .Values.clients.storageClassName) "default" false "reclaim" "Delete") -}}
+{{- end -}}
+{{- range $i, $c := $classes }}
+{{- if $i }}
+---
+{{- end }}
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
-  name: {{ .Values.storageClassName }}
+  name: {{ $c.name }}
   annotations:
-    storageclass.kubernetes.io/is-default-class: {{ .Values.default | quote }}
+    storageclass.kubernetes.io/is-default-class: {{ $c.default | quote }}
 provisioner: nfs.csi.k8s.io
 parameters:
-  server: {{ .Values.nfs.server }}
-  share: {{ .Values.nfs.share }}
-  {{- with .Values.mountPermissions }}
+  server: {{ $.Values.nfs.server }}
+  share: {{ $.Values.nfs.share }}
+  {{- with $.Values.mountPermissions }}
   mountPermissions: {{ . | quote }}
   {{- end }}
-reclaimPolicy: Retain
+reclaimPolicy: {{ $c.reclaim }}
 volumeBindingMode: Immediate
 allowVolumeExpansion: false
 mountOptions:
@@ -20,3 +36,4 @@ mountOptions:
   - hard
   - timeo=600
   - retrans=3
+{{- end }}

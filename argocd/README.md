@@ -34,7 +34,7 @@ argocd/
 | −5 | `argocd` (ArgoCD se gère lui-même) |
 | −4 | `external-secrets` |
 | −3 | `platform-secrets` (namespaces, stores Vault, secrets de la stack, repos Argo), `csi-driver-nfs` |
-| −2 | `storage` (StorageClass `nfs-<org>-<env>` sur le partage du cluster) |
+| −2 | `storage` : StorageClass `nfs-<org>-<env>` (par défaut, `Retain`) et `nfs-<org>-<env>-clients` (bases clients, `Delete`) sur le partage du cluster |
 | −1 | `cert-manager` |
 | 0 | `cert-manager-issuers`, `traefik-middlewares`, `external-dns` (désactivé) |
 | 1 | `kasten` (désactivé) |
@@ -56,6 +56,25 @@ pas le cluster. À réserver aux composants qui peuvent légitimement attendre
 une action manuelle — aujourd'hui `backend-service` (secrets Logto saisis
 après l'installation). Paramètre `nonBlocking` du helper `root.stackApp` /
 `root.appMeta` (`templates/_helpers.tpl`).
+
+### Ne jamais modifier une Application de la stack à la main
+
+Les Applications de la stack portent `argocd.argoproj.io/sync-options:
+Replace=true` (`root.appMeta`). Quand git les change, la racine les remplace
+en entier, ce qui retire tout ce qui a été posé à la main (`argocd app set`,
+paramètres dans l'UI). Un apply, client-side comme server-side, gardait ces
+champs : un `image.tag` posé à la main bloquait un bump de version fait dans
+git (#43). Tant que git ne change pas l'Application, la modification manuelle
+reste en place : pour un essai, changer la valeur dans git.
+
+### Stockage des bases clients
+
+Les bases des projets clients (`client-services`) utilisent
+`nfs-<org>-<env>-clients`, en `reclaimPolicy: Delete` : quand le backend
+supprime une base, le PV et son dossier sur le NAS sont supprimés (#42). La
+plateforme (minio, logto, mongo-db) reste sur la classe par défaut, en
+`Retain`. Le `storageClassName` d'un StatefulSet ne se modifie pas : une base
+créée avant ce changement garde l'ancienne classe.
 
 ### Images dont la source a changé
 

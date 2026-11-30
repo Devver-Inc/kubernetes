@@ -35,8 +35,10 @@ spec:
                 value: {{ .Values.cluster.org | quote }}
               - name: cluster.env
                 value: {{ .Values.cluster.env | quote }}
+              # Bases clients : StorageClass en reclaimPolicy Delete (#42),
+              # supprimer la base efface ses données sur le NAS.
               - name: persistence.storageClass
-                value: {{ include "root.storageClass" . | quote }}
+                value: {{ include "root.clientsStorageClass" . | quote }}
         - repoURL: {{ .Values.git.clientDeployment.repoURL }}
           targetRevision: {{ .Values.git.clientDeployment.revision }}
           ref: values
