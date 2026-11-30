@@ -5,11 +5,27 @@ Deux StorageClass sur le même partage NFS, mêmes options de montage :
 - clients.storageClassName : bases des projets clients (client-services),
   reclaimPolicy Delete : supprimer une base efface aussi son dossier sur le NAS
   (le driver nfs.csi.k8s.io supprime le sous-dossier du volume). Voir #42.
+  DeleteVolume ne reçoit pas les mountOptions de la classe : sans elles, le
+  driver monte en NFSv4 avec verrous et le NAS refuse ("No such file or
+  directory", constaté sur devver-dev). Elles lui sont passées par le Secret
+  provisioner (doc csi-driver-nfs, "provide mountOptions for DeleteVolume").
 */ -}}
+{{- $mountOptions := list "vers=3" "nolock" "hard" "timeo=600" "retrans=3" -}}
 {{- $classes := list (dict "name" .Values.storageClassName "default" .Values.default "reclaim" "Retain") -}}
 {{- if .Values.clients.enabled -}}
-{{- $classes = append $classes (dict "name" (required "clients.storageClassName est requis" .Values.clients.storageClassName) "default" false "reclaim" "Delete") -}}
+{{- $classes = append $classes (dict "name" (required "clients.storageClassName est requis" .Values.clients.storageClassName) "default" false "reclaim" "Delete" "deleteSecret" true) -}}
 {{- end -}}
+{{- if .Values.clients.enabled }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Values.clients.storageClassName }}-mount-options
+  namespace: {{ .Release.Namespace }}
+type: Opaque
+stringData:
+  mountOptions: {{ join "," $mountOptions | quote }}
+---
+{{- end }}
 {{- range $i, $c := $classes }}
 {{- if $i }}
 ---
@@ -20,6 +36,11 @@ metadata:
   name: {{ $c.name }}
   annotations:
     storageclass.kubernetes.io/is-default-class: {{ $c.default | quote }}
+    {{- if $c.deleteSecret }}
+    # Les paramètres d'une StorageClass ne se modifient pas : Argo la
+    # supprime et la recrée (sans effet sur les volumes existants).
+    argocd.argoproj.io/sync-options: Force=true,Replace=true
+    {{- end }}
 provisioner: nfs.csi.k8s.io
 parameters:
   server: {{ $.Values.nfs.server }}
@@ -27,13 +48,15 @@ parameters:
   {{- with $.Values.mountPermissions }}
   mountPermissions: {{ . | quote }}
   {{- end }}
+  {{- if $c.deleteSecret }}
+  csi.storage.k8s.io/provisioner-secret-name: {{ $c.name }}-mount-options
+  csi.storage.k8s.io/provisioner-secret-namespace: {{ $.Release.Namespace }}
+  {{- end }}
 reclaimPolicy: {{ $c.reclaim }}
 volumeBindingMode: Immediate
 allowVolumeExpansion: false
 mountOptions:
-  - vers=3
-  - nolock
-  - hard
-  - timeo=600
-  - retrans=3
+  {{- range $mountOptions }}
+  - {{ . }}
+  {{- end }}
 {{- end }}
