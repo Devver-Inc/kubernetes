@@ -12,3 +12,10 @@ nfs:
 # 000 et les applis non-root (Postgres 70, MongoDB 999) ne la traversent plus
 # pour atteindre LEUR sous-dossier (constaté sur devver-dev).
 mountPermissions: ""
+
+# StorageClass des bases clients (reclaimPolicy Delete, jamais par défaut).
+# Désactivée par défaut (prod actuelle) ; l'Application racine l'active pour
+# les clusters <org>-<env> avec le nom nfs-<org>-<env>-clients.
+clients:
+  enabled: false
+  storageClassName: ""
