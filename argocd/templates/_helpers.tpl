@@ -17,6 +17,11 @@
 {{- printf "nfs-%s" (include "root.clusterId" .) -}}
 {{- end }}
 
+{{/* StorageClass des bases clients (même partage, reclaimPolicy Delete) */}}
+{{- define "root.clientsStorageClass" -}}
+{{- printf "%s-clients" (include "root.storageClass" .) -}}
+{{- end }}
+
 {{/*
 syncPolicy commune. Usage : include "root.syncPolicy" (dict "prune" true "opts" (list "ServerSideApply=true"))
 */}}
@@ -53,6 +58,11 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: {{ .wave | quote }}
+    # Replace=true (#43) : quand git change une Application, la racine la
+    # remplace en entier (kubectl replace). Un apply, client-side comme
+    # server-side, garde les champs posés à la main (argocd app set, UI),
+    # ex. un helm.parameters image.tag qui masquait le bump de version.
+    argocd.argoproj.io/sync-options: Replace=true
     {{- if .nonBlocking }}
     devver.app/non-blocking: "true"
     {{- end }}

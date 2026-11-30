@@ -24,6 +24,7 @@ data:
   vaultKvPrefix: {{ printf "%s/%s" .Values.cluster.org .Values.cluster.env | quote }}
   vaultAuthMount: {{ printf "k8s-%s" $id | quote }}
   storageClass: {{ include "root.storageClass" . | quote }}
+  clientsStorageClass: {{ include "root.clientsStorageClass" . | quote }}
   gitPathPrefix: {{ $id | quote }}
   gitSshHost: {{ printf "git.%s" $domain | quote }}
   kubernetesRevision: {{ .Values.git.kubernetes.revision | quote }}
