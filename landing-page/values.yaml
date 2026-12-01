@@ -13,5 +13,8 @@ dnsTarget: lb.lpv.vops.fr
 namespace:
   create: true
 
+# Image construite par le dépôt Devver-Inc/landing-app (remplace landing-page).
+# Version figée : une nouvelle version de la landing passe par une PR.
 image:
-  tag: latest
+  repository: ghcr.io/devver-inc/landing-app
+  tag: 1.0.1
