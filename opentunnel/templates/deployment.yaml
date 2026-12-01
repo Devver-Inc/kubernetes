@@ -70,6 +70,10 @@ spec:
           value: {{ .Values.createRatePerHour | quote }}
         - name: CREATE_RATE_BURST
           value: {{ .Values.createRateBurst | quote }}
+        # Connexion de visiteur sans trafic dans aucun sens (WebSocket, SSH/git…)
+        # fermée après ce délai. Le bridge du tunnel n'est pas concerné (ping 15 s).
+        - name: CONNECTION_IDLE_TIMEOUT_MS
+          value: {{ .Values.connectionIdleTimeoutMs | int64 | quote }}
         - name: INTERNAL_LISTEN
           value: "off"
         - name: LOG_FORMAT

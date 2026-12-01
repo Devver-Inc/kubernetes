@@ -48,6 +48,12 @@ acme:
 createRatePerHour: 1000
 createRateBurst: 100
 
+# Délai d'inactivité (ms) d'une connexion de visiteur portée par un tunnel
+# (rien dans aucun sens) avant fermeture. Défaut du serveur : 15 min, trop
+# court pour un WebSocket ou une session SSH/git ouverte sans activité.
+# Le keepalive TCP détecte déjà un pair mort en ~2 min : 1 h reste sûr.
+connectionIdleTimeoutMs: 3600000
+
 # Création de tunnel (POST /api/tunnel) depuis l'extérieur :
 #   closed : refusée (403) — création seulement par port-forward
 #   jwt    : réservée aux utilisateurs Logto — Traefik valide le JWT avec le
