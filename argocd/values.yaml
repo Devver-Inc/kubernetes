@@ -62,6 +62,7 @@ images:
 versions:
   argocd: 10.10.3          # chart argo-cd (Argo CD v3.5.5)
   externalSecrets: 2.11.0
+  imageUpdater: 1.5.0      # chart argocd-image-updater (v1.5.0, CRD ImageUpdater)
   certManager: v1.21.2
   csiDriverNfs: v4.9.0
   # externalSnapshotter : retiré — RKE2 >= 1.36 installe déjà les CRD et le

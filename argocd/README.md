@@ -34,7 +34,7 @@ argocd/
 | −5 | `argocd` (ArgoCD se gère lui-même) |
 | −4 | `external-secrets` |
 | −3 | `platform-secrets` (namespaces, stores Vault, secrets de la stack, repos Argo), `csi-driver-nfs` |
-| −2 | `storage` : StorageClass `nfs-<org>-<env>` (par défaut, `Retain`) et `nfs-<org>-<env>-clients` (bases clients, `Delete`) sur le partage du cluster |
+| −2 | `argocd-image-updater` (non bloquant), `storage` : StorageClass `nfs-<org>-<env>` (par défaut, `Retain`) et `nfs-<org>-<env>-clients` (bases clients, `Delete`) sur le partage du cluster |
 | −1 | `cert-manager` |
 | 0 | `cert-manager-issuers`, `traefik-middlewares`, `external-dns` (désactivé) |
 | 1 | `kasten` (désactivé) |
@@ -66,6 +66,26 @@ paramètres dans l'UI). Un apply, client-side comme server-side, gardait ces
 champs : un `image.tag` posé à la main bloquait un bump de version fait dans
 git (#43). Tant que git ne change pas l'Application, la modification manuelle
 reste en place : pour un essai, changer la valeur dans git.
+
+### Images suivies par Argo CD Image Updater
+
+Exception à la règle ci-dessus : une Application annotée
+`devver.app/image-updater: "true"` (paramètre `imageUpdater` de
+`root.stackApp` / `root.appMeta`) a ses `spec.source.helm.parameters` gérés
+par Argo CD Image Updater (`argocd-image-updater`, vague −2). Un CR
+`ImageUpdater` à côté de l'Application indique l'image suivie. Stratégie
+`digest` sur un tag mobile : quand le digest change, l'updater écrit le
+nouveau `image.tag` dans l'Application, qui redéploie (vérification toutes
+les 2 min). Pas de commit git.
+
+L'Application racine (cluster-k8s-deployment, playbook 06) ignore ce champ sur
+les Applications annotées (`ignoreDifferences`) et le garde quand elle les
+remplace (`RespectIgnoreDifferences=true`). Sans ça, `selfHeal` effacerait les
+paramètres à chaque cycle.
+
+Aujourd'hui seule `landing-page` est concernée : elle suit
+`ghcr.io/devver-inc/landing-app:latest`, avec le `ghcr-secret` du namespace
+`argocd` (Vault `kubernetes-cluster/<org>/<env>/ghcr`, via platform-secrets).
 
 ### Stockage des bases clients
 

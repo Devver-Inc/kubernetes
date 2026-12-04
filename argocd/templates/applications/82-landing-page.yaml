@@ -1,1 +1,28 @@
-{{ include "root.stackApp" (dict "ctx" $ "name" "landing-page" "wave" "3" "path" "landing-page" "namespace" "devver-landing-page" "storage" false) }}
+{{ include "root.stackApp" (dict "ctx" $ "name" "landing-page" "wave" "3" "path" "landing-page" "namespace" "devver-landing-page" "storage" false "imageUpdater" true) }}
+---
+# La landing suit ghcr.io/devver-inc/landing-app:latest : à chaque nouveau
+# digest, Image Updater (15-argocd-image-updater.yaml) écrit image.tag dans les
+# helm.parameters de l'Application ci-dessus, qui redéploie.
+apiVersion: argocd-image-updater.argoproj.io/v1alpha1
+kind: ImageUpdater
+metadata:
+  name: landing-page
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    # CRD installée par l'Application argocd-image-updater (vague -2).
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  writeBackConfig:
+    method: argocd
+  applicationRefs:
+    - namePattern: landing-page
+      images:
+        - alias: landing
+          imageName: ghcr.io/devver-inc/landing-app:latest
+          commonUpdateSettings:
+            updateStrategy: digest
+          manifestTargets:
+            helm:
+              name: image.repository
+              tag: image.tag

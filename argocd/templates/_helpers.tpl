@@ -49,6 +49,11 @@ nonBlocking=true : annotation devver.app/non-blocking — l'Application garde
 son vrai état dans ArgoCD, mais n'empêche pas les vagues suivantes (contrôle
 de santé des Applications, Application "argocd"). Réservé aux composants dont
 l'échec ne doit pas geler le cluster (ex: backend en attente de configuration).
+imageUpdater=true : annotation devver.app/image-updater — les
+spec.source.helm.parameters de l'Application appartiennent à Argo CD Image
+Updater (write-back argocd). L'Application racine (cluster-k8s-deployment,
+playbook 06) ignore ce champ sur ces Applications et le garde à la synchro
+(ignoreDifferences + RespectIgnoreDifferences).
 */}}
 {{- define "root.appMeta" -}}
 apiVersion: argoproj.io/v1alpha1
@@ -66,6 +71,9 @@ metadata:
     {{- if .nonBlocking }}
     devver.app/non-blocking: "true"
     {{- end }}
+    {{- if .imageUpdater }}
+    devver.app/image-updater: "true"
+    {{- end }}
 {{- end }}
 
 {{/*
@@ -78,7 +86,7 @@ storage=true : composant avec PVC -> storageClass du cluster et prune=false
 */}}
 {{- define "root.stackApp" -}}
 {{- $ := .ctx -}}
-{{ include "root.appMeta" (dict "name" .name "wave" .wave "nonBlocking" .nonBlocking) }}
+{{ include "root.appMeta" (dict "name" .name "wave" .wave "nonBlocking" .nonBlocking "imageUpdater" .imageUpdater) }}
 spec:
   project: platform
   destination:

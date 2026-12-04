@@ -14,7 +14,10 @@ namespace:
   create: true
 
 # Image construite par le dépôt Devver-Inc/landing-app (remplace landing-page).
-# Version figée : une nouvelle version de la landing passe par une PR.
+# Suit latest (push sur main de landing-app) : sur les clusters de
+# l'app-of-apps, Argo CD Image Updater remplace image.tag par le digest courant
+# (helm.parameters de l'Application landing-page, ImageUpdater dans
+# argocd/templates/applications/82-landing-page.yaml).
 image:
   repository: ghcr.io/devver-inc/landing-app
-  tag: 1.0.1
+  tag: latest
