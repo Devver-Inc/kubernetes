@@ -54,8 +54,10 @@ namespaces:
   - name: devver-mongodb
   - name: devver-uptime-kuma
   # Secrets de repo d'ArgoCD (deploy keys) : voir argocdRepos ci-dessous.
+  # ghcr : ghcr-secret lu par Argo CD Image Updater (registre ghcr.io).
   - name: argocd
     platform: true
+    ghcr: true
 
 # Accès d'ArgoCD aux repos privés : un Secret de repo (label
 # argocd.argoproj.io/secret-type=repository) par repo, clé privée SSH de sa
