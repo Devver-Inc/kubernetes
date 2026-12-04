@@ -1,0 +1,31 @@
+# Argo CD Image Updater : suit des tags mobiles (ex: latest) et écrit le
+# digest courant dans les helm.parameters des Applications ciblées par un
+# ImageUpdater (write-back argocd, pas de commit git). Cibles : CR ImageUpdater
+# à côté de chaque Application (ex: 82-landing-page.yaml), annotée
+# devver.app/image-updater (root.appMeta).
+# Accès à ghcr.io : ghcr-secret du namespace argocd, distribué par
+# platform-secrets depuis Vault (kubernetes-cluster/<org>/<env>/ghcr).
+# Non bloquant : une panne de l'updater fige les images, sans geler le cluster.
+{{ include "root.appMeta" (dict "name" "argocd-image-updater" "wave" "-2" "nonBlocking" true) }}
+spec:
+  project: platform
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  source:
+    repoURL: https://argoproj.github.io/argo-helm
+    chart: argocd-image-updater
+    targetRevision: {{ .Values.versions.imageUpdater }}
+    helm:
+      releaseName: argocd-image-updater
+      valuesObject:
+        config:
+          registries:
+            - name: GHCR
+              prefix: ghcr.io
+              api_url: https://ghcr.io
+              ping: false
+              credentials: pullsecret:argocd/ghcr-secret
+              # Relit le secret : une rotation du token dans Vault est reprise.
+              credsexpire: 1h
+  {{- include "root.syncPolicy" (dict "opts" (list "ServerSideApply=true")) | nindent 2 }}
