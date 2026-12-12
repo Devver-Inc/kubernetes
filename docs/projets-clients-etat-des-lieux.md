@@ -1,202 +1,127 @@
-# Projets clients : état des lieux et séparation front / back / BDD
+# Projets clients : séparer front, back et BDD
 
-**Pour :** les devs (backend, CLI, deploy-agent).
-**Statut :** discussion. Côté infra, rien n'est lancé avant votre validation.
-Détail technique et schémas : [architecture-projets-clients.md](architecture-projets-clients.md).
+**Pour :** les devs (backend, CLI, deploy-agent). **Statut :** à valider ensemble.
+Les points marqués **[Infra]** sont pris en charge par l'infra : rien à faire de
+votre côté. Détail technique et schémas :
+[architecture-projets-clients.md](architecture-projets-clients.md).
 
-Contexte : le projet n'est pas encore en prod et n'a pas d'utilisateurs. Il n'y a
-**aucune contrainte de migration ni de compatibilité** : on peut changer les
-contrats (values, API agent, `.devver.yaml`) sans prévoir de transition.
+## Le cadre
 
-## 1. Aujourd'hui
+- On **garde l'architecture actuelle** : l'agent build et fait tourner l'app sur
+  place, pour la vitesse des previews. Pas de passage au modèle « une image par
+  commit », pas de sidecar.
+- Ce qui change : le front, le back et la BDD tournent dans des **pods séparés**
+  du namespace `p-<id>`.
+- La consommation en plus est **assumée** : environ +115 à +185 Mi par projet,
+  soit le socle agent, PM2 et nginx répété dans chaque pod. Les apps elles-mêmes
+  ne consomment pas plus.
+- Le projet n'est pas en prod : **aucune compatibilité à garder**. Les contrats
+  (values, API de l'agent, `.devver.yaml`) peuvent changer librement.
 
-Le design actuel repose sur **un pod par projet, qui contient tout sauf la BDD** :
-
-```
-namespace p-<projectId>
-├── pod deploy-agent (1 conteneur)
-│   ├── sshd        → reçoit les git push (dépôts bare dans /app/repos)
-│   ├── agent :8080 → API appelée par le backend
-│   ├── nginx :80   → route chaque preview vers son process
-│   └── PM2         → un process par déploiement (branche × service)
-│                     web@main, api@main, web@feat-x, api@feat-x…
-└── StatefulSet par BDD (mongo / postgres / valkey), déjà séparés
-```
-
-Le front et le back sont déjà deux **déploiements distincts** (un service par
-appel, une URL de preview chacun). En revanche, ils partagent le pod, la RAM,
-le CPU et le disque.
-
-### Ce qui marche, ce qui ne marche pas
-
-| Cas | Aujourd'hui |
-|---|---|
-| Front et back dans deux dépôts séparés | ✅ un `.devver.yaml` par dépôt, avec un service chacun |
-| **Monorepo** front + back | ❌ voir ci-dessous |
-| BDD séparée, accessible uniquement par le projet | ✅ |
-| Le front d'une branche appelle le back de la même branche | ❌ rien ne transmet l'URL |
-| Les ressources du front et du back sont isolées | ❌ même pod : un build ou une fuite mémoire touche les deux |
-| Quota par projet | ❌ aucun `ResourceQuota` |
-| Le code client ne peut pas sortir vers le reste du cluster | ❌ pas de NetworkPolicy en egress |
-
-### Le monorepo
-
-- **Côté agent, c'est déjà prévu** : un dépôt, et un `root` par service
-  (`apps/web`, `apps/api`).
-- **Côté CLI et backend, c'est bloqué.** La CLI envoie toute la section
-  `services` du `.devver.yaml`. Le backend exige exactement un service par
-  déploiement (`@ExactlyOneService`). Une config cloud avec `web` **et** `api`
-  est donc refusée.
-- **À confirmer par vous :** existe-t-il un contournement, par exemple un
-  `.devver.yaml` par sous-dossier ?
-
-## 2. Proposition
+## Aujourd'hui → demain
 
 ```
-namespace p-<projectId>   + ResourceQuota/LimitRange + NetworkPolicies par rôle
-├── pod git (deploy-agent en mode git) → sshd + /repos, volume repos partagé (RWX)
-├── pod agent-web  → nginx + agent + PM2 (web × branches), lit /repos
-├── pod agent-api  → nginx + agent + PM2 (api × branches), lit /repos
-└── StatefulSet par BDD (inchangés, port nommé "db", accès réservé au rôle api)
+AUJOURD'HUI                                   DEMAIN
+p-<id>                                        p-<id>   [Infra] quota + règles réseau
+└─ pod deploy-agent                           ├─ pod git        (sshd, dépôts)
+   ├─ sshd + dépôts git                       ├─ pod agent-web  (PM2 : web × branches)
+   ├─ agent :8080                             ├─ pod agent-api  (PM2 : api × branches)
+   ├─ nginx :80                               └─ BDD (inchangées)
+   └─ PM2 : web + api × branches
+└─ BDD (déjà séparées)
 ```
 
-On ne met **pas de sidecar** : l'agent construit et lance l'app lui-même, il
-ne peut pas piloter un conteneur voisin.
+## Les 3 sujets à trancher avec vous
 
-## 3. Gains et pertes
+### 1. Monorepo (CLI + backend)
 
-| | Gagné | Perdu ou coût |
-|---|---|---|
-| Ressources | front et back isolés : un OOM du front ne tue pas le back ; limites par service | une partie de la RAM réservée reste inutilisée (plus de pods à placer) |
-| Quota | un plafond par projet qui compte aussi les BDD | il faut calculer et maintenir le quota (backend) |
-| Réseau | le front n'accède plus à la BDD ; egress maîtrisé | plus de règles à maintenir |
-| Monorepo | débloqué si la CLI accepte plusieurs services | dépend d'un volume git partagé |
-| Opérations | redémarrer ou mettre à jour un service sans toucher l'autre | 3 pods et 4-5 PVC par projet au lieu de 1 et 2 |
-| Simplicité | | plus de pièces : pod git, volume partagé, routage par service dans le backend |
-| Vitesse des previews | inchangée (même agent, même cache) | un `git fetch` depuis NFS avant chaque build, en plus |
+Aujourd'hui, un `.devver.yaml` cloud qui définit `web` **et** `api` est refusé :
+la CLI envoie toute la section `services`, et le backend en exige exactement un
+(`@ExactlyOneService`). L'agent, lui, sait déjà gérer un `root` par service.
 
-### Consommation, mesurée sur devver-dev
+**À faire :** la CLI accepte plusieurs services et envoie **un déploiement par
+service**. Le backend garde un service par appel.
 
-Agent au repos dans un pod (`pm2 jlist`, `kubectl top`) :
+### 2. Où pousser le git (deploy-agent)
 
-| Process | RAM |
-|---|---|
-| agent (Bun) | 61-64 Mi |
-| nginx | 6-7 Mi |
-| sshd | 4,4 Mi |
-| démon PM2 | non isolé dans la mesure (`ps`), estimé à ~40 Mi |
-| chaque app de test | ~60 Mi |
-| **pod complet (6 apps)** | **266-323 Mi** |
+Les dépôts sont aujourd'hui dans le pod unique. Avec plusieurs pods, il faut un
+seul endroit qui les reçoit.
 
-Projection par projet :
-
-| | Socle fixe |
-|---|---|
-| Aujourd'hui (1 pod) | ~115 Mi |
-| Split avec pod git complet | ~115 × 2 + ~70 ≈ **300 Mi**, soit +185 Mi |
-| Split avec pod git minimal (sshd + git, `/databases` passé au backend) | ~115 × 2 + ~10 ≈ **240 Mi**, soit +125 Mi |
-| Split sans pod git (sshd dans `agent-api`) | ~230 Mi, soit +115 Mi |
-
-- Les apps elles-mêmes ne consomment pas plus : un process reste un process.
-  Le surcoût correspond seulement au **socle répété** : agent, PM2 et nginx,
-  dans chaque pod.
-- C'est faible devant une BDD (1,5 Gi minimum pour Mongo ou Postgres taille s).
-  L'isolation vaut ce prix.
-- Le coût le plus réel vient des **réservations** : 3 pods avec chacun ses
-  `requests`, plus difficiles à placer qu'un seul gros pod.
-- Les nœuds de devver-dev sont aujourd'hui à 52-66 % de mémoire.
-
-## 4. Comment font les plateformes en prod
-
-Heroku, Render, Railway, Fly ou Vercel séparent le **build** du **run** :
-
-1. `git push` arrive sur un service git **central**, pas dans un pod par projet.
-2. Un **builder** central (Buildpacks, Nixpacks, BuildKit) produit **une image
-   par service et par commit**, poussée dans un registry.
-3. Le runtime = **un Deployment par service**, avec seulement l'app dans le
-   conteneur. Aucun agent dans le pod : Kubernetes gère restart et logs, un
-   contrôleur central gère le reste.
-4. Les previews = un déploiement par branche, **mis en veille** (scale to zero)
-   quand personne ne les consulte.
-5. Les BDD sont gérées par des opérateurs (CloudNativePG, etc.). Certaines
-   plateformes proposent même une BDD par branche (Neon).
-
-Le design Devver a fait un autre choix : un agent par projet qui build sur
-place, avec un cache `node_modules` en hardlinks. C'est **plus rapide pour les
-previews et moins cher** (pas de registry, pas d'image par commit), mais on
-obtient moins d'isolation. La proposition ci-dessus est un compromis : elle
-garde ce modèle et sépare les services.
-
-Passer au modèle « image par service » est un chantier différent et plus gros
-(builder, registry, contrôleur). À envisager si l'isolation devient un
-argument commercial.
-
-## 5. Blocages et contraintes
-
-| # | Point | Type | Qui |
+| Option | Principe | Pour | Contre |
 |---|---|---|---|
-| 1 | `.devver.yaml` cloud limité à un service par config, ce qui bloque le monorepo | Blocage | CLI + backend |
-| 2 | Les dépôts git sont dans le pod unique : où pousser ? | Blocage | deploy-agent + infra |
-| 3 | `agentUrl(projectId)` : une seule adresse d'agent | Blocage | backend |
-| 4 | URL du back de la même branche transmise au front | Contrainte | backend |
-| 5 | Toutes les branches partagent la même BDD (risque lors des migrations) | Contrainte | produit + backend |
-| 6 | Capacité de devver-dev (un Postgres déjà resté en Pending) | Contrainte | infra |
-| 7 | Un quota exige des requests/limits sur tous les pods | Contrainte | infra |
+| **A. Pod git, fetch réseau** (reco infra) | le pod git garde les dépôts ; les pods de service font `git fetch` sur le réseau interne (git daemon en lecture seule) | pas de volume partagé ; simple à filtrer en réseau | un service git à exposer dans le pod git |
+| B. Pod git + volume partagé (RWX) | les pods de service lisent `/repos` directement sur le NFS | pas de protocole à ajouter | dépend du NFS en RWX : verrous, performances |
+| C. Pas de pod git | sshd dans `agent-api` ; `agent-web` fait son fetch depuis lui | un pod de moins | le web dépend de l'api ; si l'api redémarre, plus de push |
+| D. Un serveur git central (tous les projets) | comme les plateformes du marché | rien dans les namespaces | chantier plus gros : stockage multi-clients, droits |
 
-## 6. Prérequis et modifications par domaine
+Option écartée : le git-gateway qui pousse vers chaque pod (les copies finissent
+par diverger).
 
-**Produit / équipe**
-- Le monorepo est-il un cas à supporter ?
-- Une BDD par branche ou partagée ?
-- Combien de previews actives au maximum par service ?
-- Quelle offre de ressources par projet ?
+Dans les options A et B, le pod git garde le nom de Service `deploy-agent`.
+**[Infra]** Le git-gateway ne change donc pas. Pour un monorepo, un seul push
+sert le web et l'api.
 
-**CLI**
-- Accepter plusieurs `services` dans un `.devver.yaml` ; envoyer un déploiement
-  par service.
-- Plus tard : une section `databases`.
+**À faire (agent) :** deux modes.
+- **Mode git** : sshd et dépôts, sans PM2.
+- **Mode service** (`DEVVER_SERVICE=web|api`) : récupère le commit depuis le pod
+  git (option A) ou depuis `/repos` (option B), puis fait son build habituel.
 
-**Backend**
-- `agentUrl(projectId, service)`.
-- Écrire `services` et `quota` dans les values.
-- Injecter l'URL du back dans le front de la même branche.
-- Limiter le nombre de déploiements actifs.
-- Option : reprendre les routes `/databases`, ce qui permet un pod git minimal.
+Question pour vous : les routes `/databases` restent-elles dans le pod git, ou
+passent-elles au backend ? Si elles passent au backend, le pod git devient
+minimal (environ 10 Mi).
 
-**Deploy-agent**
-- Un mode « un seul service » (`DEVVER_SERVICE`).
-- Un mode « git seul ».
-- Récupérer le code depuis le volume partagé `/repos`, au lieu de faire
-  `worktree` sur son propre dépôt.
+### 3. Le backend parle à plusieurs agents
 
-**Infra (`kubernetes`)**
-- Charts : un pod par service, le pod git, un PVC RWX, quota et LimitRange,
-  NetworkPolicies par rôle, IngressRoute par service.
-- Vérifier le RWX sur le NFS.
+**À faire :**
+- `agentUrl(projectId, service)` → `agent-<service>.p-<id>:8080`. Les routes
+  `/repos` (et `/databases`, selon la réponse ci-dessus) restent sur `deploy-agent`.
+- Écrire dans les values du projet la liste des `services`, le **quota** et le
+  **profil** de chaque service (voir plus bas).
+- **Lien front → back** : au déploiement du web de la branche B, injecter l'URL
+  du dernier api prêt sur B (sinon celui de `main`) dans `API_URL`, ou
+  l'équivalent au build. Le lien est figé, comme le font déjà les `bindings` en
+  local.
 
-**git-gateway** : rien, si le pod git garde le nom `deploy-agent`.
+## Ce que l'infra prend en charge [Infra]
 
-## 7. Ce que l'infra peut faire de son côté (en attente de validation)
+| Sujet | Ce qu'on fait | Ce dont on a besoin de vous |
+|---|---|---|
+| Charts | un pod par service, pod git, PVC, IngressRoute par service (`*--web--<id>`, `*--api--<id>`) | la liste `services` dans les values |
+| Quota | `ResourceQuota` sur `p-<id>` = **ce que le client paie** (enveloppe globale, BDD comprises) ; `LimitRange` pour que chaque conteneur ait des valeurs par défaut | la valeur du quota dans les values |
+| Profils | des **profils** (ex. `s`, `m`, `l`) traduits en requests/limits par le chart ; on les ajuste selon la consommation réelle | le nom du profil par service dans les values |
+| Réseau | règles par rôle : web ← Traefik ; api ← Traefik + web ; BDD ← api + agent + backend ; egress limité à DNS, Internet et backend | rien : le chart pose les labels de rôle |
+| BDD et réseau | le port de chaque base est nommé `db`, donc **une seule règle** pour mongo, postgres et valkey | rien : le type de base est déjà dans les values que vous écrivez |
+| Capacité | suivi des nœuds de devver-dev ; ajustement des profils | — |
 
-Les trois premières étapes ne dépendent pas de vous et ne changent rien pour le
-backend ni pour l'agent :
+### Point à voir ensemble : la RAM des BDD
 
-1. **Quota** : `LimitRange` et `ResourceQuota` large sur `p-<id>`.
-2. **Réseau BDD** : port nommé `db` et label `role=database` dans le chart
-   service. L'accès est réservé à l'agent et au backend.
-3. **Egress** : tout bloquer par défaut, puis autoriser DNS, Internet et le
-   backend.
-4. **Prérequis du split** : tester le RWX sur NFS et mesurer un agent par
-   service.
-5. **Chart multi-pods**, une fois les points 1 à 3 de la section 5 tranchés avec
-   vous.
+La taille de chaque base vient du **catalogue du backend**
+(`database-catalog.ts`). Pour une base, la RAM réservée est égale à la RAM
+maximale : c'est voulu, pour que la base ne soit jamais expulsée d'un nœud
+chargé. Pour réserver moins de RAM au démarrage, il faut soit modifier ce
+catalogue, soit passer la taille des BDD en profils gérés par l'infra.
 
-## Questions pour les devs
+Réserver moins que le maximum a un prix : en cas de manque de RAM sur un nœud,
+Kubernetes peut alors expulser la base.
 
-1. Le monorepo est-il un cas à supporter ? Si oui, êtes-vous d'accord pour que
-   la CLI accepte plusieurs services ?
-2. Volume git partagé et pod git : cela convient-il à l'agent ? Faut-il un pod
-   git complet, ou les routes `/databases` peuvent-elles passer au backend ?
-3. Qui porte le lien front → back : le backend à la création du déploiement,
-   ou la CLI ?
-4. BDD par branche : dans ce lot, ou plus tard ?
+## Récap des tâches
+
+| Qui | Tâche |
+|---|---|
+| CLI | plusieurs `services` dans le `.devver.yaml`, un déploiement par service |
+| Backend | `agentUrl` par service ; `services`, quota et profils dans les values ; lien front → back |
+| Agent | mode git et mode service ; fetch depuis le pod git |
+| **[Infra]** | charts, quota, profils, réseau, git-gateway inchangé, capacité |
+| Ensemble | option git (A/B/C) ; `/databases` dans l'agent ou le backend ; RAM des BDD |
+
+## Prolongements (plus tard, hors de ce lot)
+
+- **Mettre en veille les previews inactives.** Kubernetes ne peut pas éteindre
+  une seule branche, puisque toutes les branches d'un service tournent dans le
+  même pod. En revanche, **l'agent peut le faire lui-même** : il a déjà
+  `POST /deployments/:id/stop` et `/start`. Il resterait à arrêter le process
+  après N minutes sans trafic, puis à le relancer à la première requête (nginx
+  renvoie vers l'agent, qui redémarre le process). Il faut accepter un démarrage
+  à froid de quelques secondes.
+- **Une BDD par branche** : une base logique par branche dans la même instance.
+- Plus de deux services (worker, cron).
