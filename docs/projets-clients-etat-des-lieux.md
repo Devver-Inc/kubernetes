@@ -47,34 +47,38 @@ service**. Le backend garde un service par appel.
 Les dépôts sont aujourd'hui dans le pod unique. Avec plusieurs pods, il faut un
 seul endroit qui les reçoit.
 
+Deux options :
+
 | Option | Principe | Pour | Contre |
 |---|---|---|---|
-| **A. Pod git, fetch réseau** (reco infra) | le pod git garde les dépôts ; les pods de service font `git fetch` sur le réseau interne (git daemon en lecture seule) | pas de volume partagé ; simple à filtrer en réseau | un service git à exposer dans le pod git |
-| B. Pod git + volume partagé (RWX) | les pods de service lisent `/repos` directement sur le NFS | pas de protocole à ajouter | dépend du NFS en RWX : verrous, performances |
-| C. Pas de pod git | sshd dans `agent-api` ; `agent-web` fait son fetch depuis lui | un pod de moins | le web dépend de l'api ; si l'api redémarre, plus de push |
-| D. Un serveur git central (tous les projets) | comme les plateformes du marché | rien dans les namespaces | chantier plus gros : stockage multi-clients, droits |
+| **A. Pod git dédié** (reco infra) | un petit pod (sshd + git, environ 10 Mi) garde les dépôts ; les pods web et api récupèrent le code par le réseau interne (`git fetch`, en lecture seule) | isolé ; push toujours disponible, même si un pod de service redémarre | un pod de plus par projet (léger) |
+| C. Git dans un pod de service | sshd et dépôts dans **l'api s'il existe, sinon dans le web** (un projet peut n'avoir qu'un des deux) ; l'autre pod récupère le code chez lui | pas de pod en plus | l'un dépend de l'autre ; plus de push si ce pod redémarre (OOM pendant un build, etc.) |
 
 Option écartée : le git-gateway qui pousse vers chaque pod (les copies finissent
 par diverger).
 
-Dans les options A et B, le pod git garde le nom de Service `deploy-agent`.
-**[Infra]** Le git-gateway ne change donc pas. Pour un monorepo, un seul push
-sert le web et l'api.
+**[Infra]** Le pod qui porte le git garde le nom de Service `deploy-agent`, donc
+le git-gateway ne change pas. Pour un monorepo, un seul push sert le web et l'api.
 
-**À faire (agent) :** deux modes.
-- **Mode git** : sshd et dépôts, sans PM2.
-- **Mode service** (`DEVVER_SERVICE=web|api`) : récupère le commit depuis le pod
-  git (option A) ou depuis `/repos` (option B), puis fait son build habituel.
+**À faire (agent) :**
+- Option A : un mode **git** (sshd + dépôts, sans PM2 ni agent Bun) et un mode
+  **service** (`DEVVER_SERVICE=web|api`) qui fait `git fetch` du commit depuis
+  le pod git, puis son build habituel.
+- Option C : un mode **service** ; dans le pod qui porte le git, sshd reste
+  actif comme aujourd'hui.
 
-Question pour vous : les routes `/databases` restent-elles dans le pod git, ou
-passent-elles au backend ? Si elles passent au backend, le pod git devient
-minimal (environ 10 Mi).
+**Gestion des bases : le backend s'en occupe directement.** Les routes agent
+`/databases` (lister les bases, créer une base Postgres, changer un mot de passe)
+passent dans le backend. Il a déjà l'accès réseau aux BDD **[Infra]**. L'agent
+n'a plus rien à faire côté BDD, et le pod git de l'option A reste minimal.
 
 ### 3. Le backend parle à plusieurs agents
 
 **À faire :**
-- `agentUrl(projectId, service)` → `agent-<service>.p-<id>:8080`. Les routes
-  `/repos` (et `/databases`, selon la réponse ci-dessus) restent sur `deploy-agent`.
+- `agentUrl(projectId, service)` → `agent-<service>.p-<id>:8080`. La route
+  `/repos` reste sur `deploy-agent` (le pod qui porte le git).
+- Reprendre les opérations `/databases` : lister les bases, `CREATE DATABASE`
+  Postgres, changer un mot de passe, en se connectant directement à la BDD.
 - Écrire dans les values du projet la liste des `services`, le **quota** et le
   **profil** de chaque service (voir plus bas).
 - **Lien front → back** : au déploiement du web de la branche B, injecter l'URL
@@ -93,35 +97,34 @@ minimal (environ 10 Mi).
 | BDD et réseau | le port de chaque base est nommé `db`, donc **une seule règle** pour mongo, postgres et valkey | rien : le type de base est déjà dans les values que vous écrivez |
 | Capacité | suivi des nœuds de devver-dev ; ajustement des profils | — |
 
-### Point à voir ensemble : la RAM des BDD
+### RAM des BDD : passage en profils infra
 
-La taille de chaque base vient du **catalogue du backend**
-(`database-catalog.ts`). Pour une base, la RAM réservée est égale à la RAM
-maximale : c'est voulu, pour que la base ne soit jamais expulsée d'un nœud
-chargé. Pour réserver moins de RAM au démarrage, il faut soit modifier ce
-catalogue, soit passer la taille des BDD en profils gérés par l'infra.
+Aujourd'hui, les ressources de chaque base viennent du **catalogue du backend**
+(`database-catalog.ts`), avec une RAM réservée égale à la RAM maximale.
 
-Réserver moins que le maximum a un prix : en cas de manque de RAM sur un nœud,
-Kubernetes peut alors expulser la base.
+Proposition : le backend écrit seulement la **taille** (`s`, `m`, `l`) dans les
+values de la base. Les settings du moteur (cache, `shared_buffers`…) restent
+calculés par le backend.
+
+**[Infra]** Le chart traduit la taille en requests/limits, et on ajuste la RAM
+réservée selon la consommation réelle, notamment au démarrage. Le risque est
+connu : une base qui réserve moins que son maximum peut être expulsée si un
+nœud manque de RAM.
+
+**À faire (backend) :** ne plus écrire `resources` pour les BDD, seulement la
+taille.
 
 ## Récap des tâches
 
 | Qui | Tâche |
 |---|---|
 | CLI | plusieurs `services` dans le `.devver.yaml`, un déploiement par service |
-| Backend | `agentUrl` par service ; `services`, quota et profils dans les values ; lien front → back |
-| Agent | mode git et mode service ; fetch depuis le pod git |
-| **[Infra]** | charts, quota, profils, réseau, git-gateway inchangé, capacité |
-| Ensemble | option git (A/B/C) ; `/databases` dans l'agent ou le backend ; RAM des BDD |
+| Backend | `agentUrl` par service ; `services`, quota et profils dans les values ; lien front → back ; reprise des opérations `/databases` ; taille seule pour les BDD |
+| Agent | mode service (+ mode git si option A) ; fetch depuis le pod qui porte le git ; suppression des routes `/databases` |
+| **[Infra]** | charts, quota, profils (services et BDD), réseau, git-gateway inchangé, capacité |
+| Ensemble | option git : A ou C |
 
-## Prolongements (plus tard, hors de ce lot)
+## Plus tard (hors de ce lot)
 
-- **Mettre en veille les previews inactives.** Kubernetes ne peut pas éteindre
-  une seule branche, puisque toutes les branches d'un service tournent dans le
-  même pod. En revanche, **l'agent peut le faire lui-même** : il a déjà
-  `POST /deployments/:id/stop` et `/start`. Il resterait à arrêter le process
-  après N minutes sans trafic, puis à le relancer à la première requête (nginx
-  renvoie vers l'agent, qui redémarre le process). Il faut accepter un démarrage
-  à froid de quelques secondes.
-- **Une BDD par branche** : une base logique par branche dans la même instance.
+- Une BDD par branche : une base logique par branche dans la même instance.
 - Plus de deux services (worker, cron).
