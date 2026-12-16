@@ -1,7 +1,9 @@
 # Projets clients : séparer front, back et BDD
 
 **Pour :** l'équipe Devver (infra, backend, CLI, deploy-agent).
-**Statut :** proposition, à valider. Aucun code n'est modifié par ce document.
+**Statut :** document du 12/12/2026, en partie dépassé. La proposition à jour est
+[projets-clients-etat-des-lieux.md](projets-clients-etat-des-lieux.md) ; en cas
+d'écart (git, services annexes, quota), c'est elle qui fait foi.
 
 Schémas : [diagrams/projets-clients.drawio](diagrams/projets-clients.drawio), avec
 trois pages : *Actuel*, *Cible*, *Flux réseau*. Pour l'ouvrir : extension VS Code
