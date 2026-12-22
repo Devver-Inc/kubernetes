@@ -8,6 +8,13 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "4"
+    # Prune=false : si l'Application racine ne rend plus cet ApplicationSet
+    # (retour à une ancienne révision, renommage, erreur de template), Argo CD
+    # ne le supprime pas. Sinon sa suppression supprimerait toutes les
+    # Applications clients (finalizer + ownerReference), donc leurs workloads
+    # et leurs bases (StorageClass en reclaimPolicy Delete : données perdues).
+    # Il reste alors OutOfSync dans root, à supprimer à la main si voulu.
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   generators:
     - git:
