@@ -168,6 +168,17 @@ spec:
           # CriticalAddonsOnly:NoExecute).
           tolerations:
             - operator: Exists
+          # SELinux (Rocky) : un conteneur container_t ne peut pas lire
+          # /proc/1/mountinfo de l'hôte → collecteur filesystem en échec
+          # (aucune métrique disque). spc_t = conteneur privilégié côté SELinux
+          # seulement (toujours non root, en lecture seule).
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seLinuxOptions:
+              type: spc_t
           resources:
             requests:
               cpu: 10m

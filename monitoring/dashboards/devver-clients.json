@@ -1169,7 +1169,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (code) (label_replace(rate(traefik_service_requests_total[5m]), \"namespace\", \"$1\", \"service\", \"(p-[0-9a-f]{24})-.*\"){namespace=~\"p-($project)\"})",
+          "expr": "sum by (code) (rate(traefik_service_requests_total{service=~\"p-($project)-.*\"}[5m]))",
           "legendFormat": "{{code}}",
           "refId": "A"
         }
@@ -1227,7 +1227,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, namespace) (label_replace(rate(traefik_service_request_duration_seconds_bucket[5m]), \"namespace\", \"$1\", \"service\", \"(p-[0-9a-f]{24})-.*\"){namespace=~\"p-($project)\"}))",
+          "expr": "histogram_quantile(0.95, sum by (le, namespace) (label_replace(rate(traefik_service_request_duration_seconds_bucket{service=~\"p-($project)-.*\"}[5m]), \"namespace\", \"$1\", \"service\", \"(p-[0-9a-f]{24})-.*\")))",
           "legendFormat": "{{namespace}}",
           "refId": "A"
         }

@@ -60,9 +60,11 @@ du controller-manager, `metrics-bind-address` de kube-proxy), puis passer
 Les tableaux de bord par défaut du chart (Kubernetes / Compute Resources /
 Cluster, Namespace, Pod, Node Exporter...) restent disponibles.
 
-Les JSON (`dashboards/*.json`) sont la source : une modification faite dans
-l'UI est perdue au redémarrage de Grafana (pas de volume). Pour modifier un
-tableau : l'éditer dans Grafana, *Export > JSON*, remplacer le fichier, PR.
+Les JSON (`dashboards/*.json`) sont générés par
+[gen-dashboards.py](gen-dashboards.py) : modifier le script, puis
+`python3 monitoring/gen-dashboards.py monitoring/dashboards` et commiter les
+deux. Une modification faite dans l'UI de Grafana est perdue au redémarrage
+du pod (pas de volume).
 
 ## Règles d'enregistrement (`templates/rules.yaml`)
 
