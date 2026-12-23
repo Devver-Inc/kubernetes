@@ -70,3 +70,6 @@ versions:
   # Kasten (VolumeSnapshotClass / version des CRD requise).
   externalDns: 1.23.0
   kasten: 8.5.12
+  # Prometheus Operator v0.96.0, Grafana (chart 15.5.3), kube-state-metrics,
+  # node-exporter
+  kubePrometheusStack: 96.9.4

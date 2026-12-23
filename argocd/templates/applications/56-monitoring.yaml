@@ -1,0 +1,5 @@
+# Ajouts Devver à la supervision (chart local monitoring/) : PodMonitors des composants de la stack (Traefik, Argo CD,
+# cert-manager, External Secrets), alertes Devver, tableaux de bord
+# "Devver / Vue globale" et "Devver / Clients". Après kube-prometheus-stack
+# (CRD ServiceMonitor / PodMonitor / PrometheusRule).
+{{ include "root.stackApp" (dict "ctx" $ "name" "monitoring" "wave" "2" "path" "monitoring" "namespace" "devver-monitoring" "storage" false "nonBlocking" true) }}

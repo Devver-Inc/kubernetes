@@ -79,6 +79,7 @@ dans `_helpers.tpl` de chaque chart, à placer dans
 | `minio` | `root_user` / `root_password` | fixe `devver-admin` / généré | `minio-credentials`, `backend-secret` → `STORAGE_*` |
 | `logto-postgres` | `username` / `password` | fixe `logto` / généré | `logto-postgres-secret` |
 | `logto-admin` | `username` / `password` | fixe `admin` / généré | — (compte de la console Logto, à créer avec ces valeurs au 1er accès) |
+| `grafana` | `admin_user` / `admin_password` | fixe `admin` / généré | `devver-monitoring/grafana-admin` (compte admin de Grafana) |
 | `backend` | `DEPLOY_AGENT_SECRET` | généré (48, min. 32) | `backend-secret` |
 | `backend` | `ARGOCD_API_KEY` | **auto après installation** (pipeline) | `backend-secret` |
 | `backend` | `LOGTO_CLIENT_ID`, `LOGTO_SECRET`, `LOGTO_WEBHOOK_SIGNING_KEY` | **à saisir après l'install de Logto** (non bloquant pour la pipeline) | `backend-secret` |

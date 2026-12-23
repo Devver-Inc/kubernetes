@@ -1,0 +1,39 @@
+# Composants de la stack qui exposent déjà un port de métriques, sans Service
+# dédié : un PodMonitor par composant (Prometheus les sélectionne tous).
+{{- $monitors := list
+  (dict "name" "traefik" "ns" "kube-system" "labels" (dict "app.kubernetes.io/name" "rke2-traefik") "port" "metrics")
+  (dict "name" "argocd" "ns" "argocd" "labels" (dict "app.kubernetes.io/part-of" "argocd") "port" "metrics" "exclude" (dict "app.kubernetes.io/component" (list "dex-server")))
+  (dict "name" "cert-manager" "ns" "cert-manager" "labels" (dict "app.kubernetes.io/instance" "cert-manager") "port" "http-metrics" "honorLabels" true)
+  (dict "name" "external-secrets" "ns" "external-secrets-system" "labels" (dict "app.kubernetes.io/instance" "external-secrets") "port" "metrics" "honorLabels" true)
+}}
+{{- range $monitors }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .name }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .ns }}
+  selector:
+    matchLabels:
+      {{- toYaml .labels | nindent 6 }}
+    {{- with .exclude }}
+    # Déclare un port de métriques sans le servir (dex : connexion refusée).
+    matchExpressions:
+      {{- range $key, $values := . }}
+      - key: {{ $key }}
+        operator: NotIn
+        values: {{ toJson $values }}
+      {{- end }}
+    {{- end }}
+  podMetricsEndpoints:
+    - port: {{ .port }}
+      interval: 30s
+      {{- if .honorLabels }}
+      # Les métriques portent le namespace de l'objet suivi (Certificate,
+      # ExternalSecret) : il prime sur celui du pod exportateur.
+      honorLabels: true
+      {{- end }}
+{{- end }}

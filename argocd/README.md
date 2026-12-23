@@ -37,8 +37,8 @@ argocd/
 | −2 | `argocd-image-updater` (non bloquant), `storage` : StorageClass `nfs-<org>-<env>` (par défaut, `Retain`) et `nfs-<org>-<env>-clients` (bases clients, `Delete`) sur le partage du cluster |
 | −1 | `cert-manager` |
 | 0 | `cert-manager-issuers`, `traefik-middlewares`, `external-dns` (désactivé) |
-| 1 | `kasten` (désactivé) |
-| 2 | `minio`, `logto`, `mongo-db` |
+| 1 | `kasten` (désactivé), `kube-prometheus-stack` (non bloquant, [supervision](../monitoring/README.md)) |
+| 2 | `minio`, `logto`, `mongo-db`, `monitoring` (non bloquant) |
 | 3 | `backend-service`, `frontend-app`, `landing-page`, `documentation-app`, `uptime-kuma` |
 | 4 | ApplicationSets `client-deployment`, `client-services` |
 

@@ -44,6 +44,7 @@ Domaine principal : `devver.app` — HTTPS automatique sur tous les services.
 | [kasten/](kasten/) | Sauvegardes et restauration Kubernetes |
 | [landing-page/](landing-page/) | Déploiement de la landing page |
 | [logto/](logto/) | Plateforme d'authentification avec PostgreSQL |
+| [monitoring/](monitoring/) | Supervision : Prometheus, Alertmanager, Grafana, node-exporter ; tableaux de bord global et par client ([détail](monitoring/README.md)) |
 | [nfs-storage-class/](nfs-storage-class/) | NFS CSI Driver — stockage persistant via NAS externe |
 | [longhorn/](longhorn/) | Stockage distribué persistant (remplacé par NFS en T3) |
 | [traefik/](traefik/) | Reverse proxy et répartition de charge |
