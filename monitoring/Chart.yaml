@@ -1,8 +1,7 @@
 apiVersion: v2
 name: monitoring
 description: >-
-  Ajouts Devver à kube-prometheus-stack : secret admin de Grafana,
-  PodMonitors de la stack, alertes Devver et tableaux de bord (vue globale,
+  Ajouts Devver à kube-prometheus-stack : PodMonitors de la stack, alertes Devver et tableaux de bord (vue globale,
   usage par client).
 type: application
 version: 0.1.0

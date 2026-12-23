@@ -5,7 +5,7 @@ Deux Applications Argo CD, créées par l'Application racine (`argocd/`) :
 | Application | Vague | Contenu |
 |---|---|---|
 | `kube-prometheus-stack` | 1 | chart externe : Prometheus Operator, Prometheus, Alertmanager, Grafana, node-exporter (tous les nœuds), kube-state-metrics, règles et tableaux de bord Kubernetes par défaut. Valeurs dans [argocd/templates/applications/55-kube-prometheus-stack.yaml](../argocd/templates/applications/55-kube-prometheus-stack.yaml) |
-| `monitoring` | 2 | ce chart : secret admin de Grafana, PodMonitors de la stack, règles et alertes Devver, tableaux de bord Devver |
+| `monitoring` | 2 | ce chart : PodMonitors de la stack, règles et alertes Devver, tableaux de bord Devver |
 
 Les deux sont **non bloquantes** (`devver.app/non-blocking`) : une panne de la
 supervision ne gèle pas le déploiement du cluster. Namespace : `devver-monitoring`.
@@ -13,12 +13,19 @@ supervision ne gèle pas le déploiement du cluster. Namespace : `devver-monitor
 ## Accès
 
 - Grafana : `https://grafana.<domaine du cluster>` (ex. `grafana.dev.devver.app`),
-  utilisateur `admin`. Mot de passe généré une fois par External Secrets
-  (générateur `Password`, sans Vault) :
+  utilisateur `admin`. Mot de passe dans Vault :
+  `kubernetes-cluster/<org>/<env>/grafana`, clé `admin_password` (généré par
+  la pipeline, `ansible/vars/vault-k8s-secrets.yml` de cluster-k8s-deployment),
+  copié dans le Secret `devver-monitoring/grafana-admin` par `platform-secrets`.
 
   ```sh
-  kubectl -n devver-monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+  vault kv get -mount=kubernetes-cluster -field=admin_password <org>/<env>/grafana
   ```
+
+  Changer le mot de passe : le modifier dans Vault, attendre la synchro (15 min
+  max, ou annotation `force-sync` sur l'ExternalSecret), puis redémarrer
+  Grafana (`kubectl -n devver-monitoring rollout restart deploy/kps-grafana`) :
+  sans volume, Grafana relit le compte admin au démarrage.
 
 - Prometheus et Alertmanager n'ont pas d'authentification : ils ne sont **pas
   exposés**. Par port-forward :

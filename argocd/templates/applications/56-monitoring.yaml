@@ -1,5 +1,4 @@
-# Ajouts Devver à la supervision (chart local monitoring/) : secret admin de
-# Grafana, PodMonitors des composants de la stack (Traefik, Argo CD,
+# Ajouts Devver à la supervision (chart local monitoring/) : PodMonitors des composants de la stack (Traefik, Argo CD,
 # cert-manager, External Secrets), alertes Devver, tableaux de bord
 # "Devver / Vue globale" et "Devver / Clients". Après kube-prometheus-stack
 # (CRD ServiceMonitor / PodMonitor / PrometheusRule).
