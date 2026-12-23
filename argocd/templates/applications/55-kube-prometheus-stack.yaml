@@ -125,6 +125,13 @@ spec:
             users:
               allow_sign_up: false
           sidecar:
+            # Deux sidecars (dashboards, datasources) : ~80 Mi chacun mesurés.
+            resources:
+              requests:
+                cpu: 5m
+                memory: 64Mi
+              limits:
+                memory: 192Mi
             dashboards:
               folderAnnotation: grafana_folder
               provider:
