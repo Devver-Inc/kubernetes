@@ -1,0 +1,19 @@
+# Valeurs fournies par l'Application "monitoring" (argocd/templates/
+# applications/56-monitoring.yaml, helper root.stackApp).
+domain: ""
+dnsTarget: ""
+namespace:
+  create: false
+
+# Dossier Grafana des tableaux de bord Devver.
+grafanaFolder: Devver
+
+# Préfixe des namespaces des projets clients (p-<id du projet>).
+clientNamespaceRegex: "p-.*"
+
+alerts:
+  # Seuils des alertes Devver (templates/rules.yaml).
+  certificateExpiryDays: 14
+  nfsShareUsedRatio: 0.85
+  containerMemoryLimitRatio: 0.9
+  traefik5xxRatio: 0.1

@@ -1,0 +1,25 @@
+# Composants de la stack qui exposent déjà un port de métriques, sans Service
+# dédié : un PodMonitor par composant (Prometheus les sélectionne tous).
+{{- $monitors := list
+  (dict "name" "traefik" "ns" "kube-system" "labels" (dict "app.kubernetes.io/name" "rke2-traefik") "port" "metrics")
+  (dict "name" "argocd" "ns" "argocd" "labels" (dict "app.kubernetes.io/part-of" "argocd") "port" "metrics")
+  (dict "name" "cert-manager" "ns" "cert-manager" "labels" (dict "app.kubernetes.io/instance" "cert-manager") "port" "http-metrics")
+  (dict "name" "external-secrets" "ns" "external-secrets-system" "labels" (dict "app.kubernetes.io/instance" "external-secrets") "port" "metrics")
+}}
+{{- range $monitors }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .name }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .ns }}
+  selector:
+    matchLabels:
+      {{- toYaml .labels | nindent 6 }}
+  podMetricsEndpoints:
+    - port: {{ .port }}
+      interval: 30s
+{{- end }}

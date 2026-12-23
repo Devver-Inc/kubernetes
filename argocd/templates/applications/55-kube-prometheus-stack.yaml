@@ -1,0 +1,186 @@
+# Supervision du cluster : Prometheus Operator, Prometheus, Alertmanager,
+# Grafana, node-exporter (DaemonSet, tous les nœuds) et kube-state-metrics.
+# Les ajouts Devver (PodMonitors de la stack, alertes, tableaux de bord
+# clients) sont dans l'Application "monitoring" (vague suivante, chart local
+# monitoring/). Non bloquant : une panne de la supervision ne gèle pas le
+# déploiement du reste du cluster.
+{{- $domain := include "root.domain" . }}
+{{ include "root.appMeta" (dict "name" "kube-prometheus-stack" "wave" "1" "nonBlocking" true) }}
+spec:
+  project: platform
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: devver-monitoring
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: {{ .Values.versions.kubePrometheusStack }}
+    helm:
+      releaseName: kps
+      valuesObject:
+        fullnameOverride: kps
+        cleanPrometheusOperatorObjectNames: true
+
+        # Composants du control plane RKE2 : leurs métriques n'écoutent que
+        # sur 127.0.0.1 du nœud (etcd :2381, scheduler :10259,
+        # controller-manager :10257, kube-proxy :10249). Désactivés tant que
+        # la config RKE2 (cluster-k8s-deployment, 03-cluster-init.yml) ne les
+        # expose pas : sinon cibles DOWN et alertes *Down permanentes.
+        kubeEtcd:
+          enabled: false
+        kubeScheduler:
+          enabled: false
+        kubeControllerManager:
+          enabled: false
+        kubeProxy:
+          enabled: false
+
+        defaultRules:
+          rules:
+            etcd: false
+            kubeSchedulerAlerting: false
+            kubeSchedulerRecording: false
+            kubeControllerManager: false
+            kubeProxy: false
+          disabled:
+            # Fausse alerte en cluster mono-control-plane / workers à 2 nœuds :
+            # la somme des requests ne survit pas à la perte d'un nœud.
+            KubeCPUOvercommit: true
+            KubeMemoryOvercommit: true
+
+        # Tous les ServiceMonitor / PodMonitor / PrometheusRule du cluster
+        # (pas seulement ceux portant le label release=kps).
+        prometheus:
+          prometheusSpec:
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            probeSelectorNilUsesHelmValues: false
+            scrapeInterval: 30s
+            evaluationInterval: 30s
+            # Dev : 10 jours, plafonné en taille (le partage NFS est commun à
+            # tout le cluster).
+            retention: 10d
+            retentionSize: 8GB
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 1536Mi
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  storageClassName: {{ include "root.storageClass" . }}
+                  accessModes: ["ReadWriteOnce"]
+                  resources:
+                    requests:
+                      storage: 10Gi
+
+        alertmanager:
+          alertmanagerSpec:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+            storage:
+              volumeClaimTemplate:
+                spec:
+                  storageClassName: {{ include "root.storageClass" . }}
+                  accessModes: ["ReadWriteOnce"]
+                  resources:
+                    requests:
+                      storage: 1Gi
+          # Aucun destinataire pour l'instant (receiver "null" du chart) : les
+          # alertes sont visibles dans Grafana (Alerting > Alert rules /
+          # datasource Alertmanager). Ajouter un receiver (mail, Discord...)
+          # avec son secret dans Vault : voir monitoring/README.md.
+
+        grafana:
+          # Identifiants admin générés une fois par External Secrets (Password
+          # generator, chart monitoring/) : rien à saisir dans Vault. Le pod
+          # Grafana attend ce secret (vague suivante) au premier déploiement.
+          # Lecture : kubectl -n devver-monitoring get secret grafana-admin
+          #   -o jsonpath='{.data.admin-password}' | base64 -d
+          admin:
+            existingSecret: grafana-admin
+            userKey: admin-user
+            passwordKey: admin-password
+          defaultDashboardsTimezone: Europe/Paris
+          # Pod de test Helm (hook "test") : inutile sous Argo CD.
+          testFramework:
+            enabled: false
+          # Tableaux de bord = code (ConfigMaps) : pas de volume, une
+          # modification faite dans l'UI est perdue au redémarrage du pod.
+          persistence:
+            enabled: false
+          grafana.ini:
+            server:
+              root_url: https://grafana.{{ $domain }}
+            analytics:
+              check_for_updates: false
+              reporting_enabled: false
+            users:
+              allow_sign_up: false
+          sidecar:
+            dashboards:
+              folderAnnotation: grafana_folder
+              provider:
+                foldersFromFilesStructure: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            annotations:
+              traefik.ingress.kubernetes.io/router.entrypoints: websecure
+              cert-manager.io/cluster-issuer: letsencrypt-cloudflare
+              {{- with .Values.dnsTarget }}
+              external-dns.alpha.kubernetes.io/target: {{ . }}
+              {{- end }}
+            hosts:
+              - grafana.{{ $domain }}
+            tls:
+              - secretName: grafana-tls
+                hosts:
+                  - grafana.{{ $domain }}
+
+        kube-state-metrics:
+          # Labels des namespaces clients repris dans kube_namespace_labels :
+          # jointure namespace -> organisation / projet dans les tableaux de bord.
+          metricLabelsAllowlist:
+            - namespaces=[organization,project]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+
+        prometheus-node-exporter:
+          # Tous les nœuds, control plane réservé compris (taint
+          # CriticalAddonsOnly:NoExecute).
+          tolerations:
+            - operator: Exists
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              memory: 64Mi
+
+        prometheusOperator:
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+
+  {{- include "root.syncPolicy" (dict "opts" (list "ServerSideApply=true")) | nindent 2 }}
