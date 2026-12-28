@@ -47,7 +47,7 @@ secrets:
 
 # Configuration du conteneur (OS Linux complet ou application)
 container:
-  image: "ghcr.io/devver-inc/deploy-agent:sha-b8aa7a6"  # pod git ; même version que agentImage du chart des services
+  image: "ghcr.io/devver-inc/deploy-agent:3.0.0"  # pod git ; même version que agentImage du chart des services
   port: 80  # Port exposé par le conteneur
   type: "app"
   command: []
