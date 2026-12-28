@@ -43,6 +43,11 @@ args: []
 # host ou hostRegexp : le port est public à cet hôte.
 ports: []
 
+# Anciennes URLs servies par le premier port public, en plus de host/hostRegexp :
+# déploiements d'avant la 3.0.0 (<id>--<projectId>, sans le service). Écrits à la
+# migration dans hosts.yaml, à côté du values.yaml que le backend réécrit.
+legacyHosts: []
+
 # Images du projet que ce service peut joindre. Un service code les joint toutes.
 links: []
 

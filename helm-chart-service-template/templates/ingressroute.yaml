@@ -29,5 +29,12 @@ spec:
         - name: {{ $name }}
           port: {{ .name }}
     {{- end }}
+    {{- range .Values.legacyHosts }}
+    - kind: Rule
+      match: Host(`{{ . }}`)
+      services:
+        - name: {{ $name }}
+          port: {{ (first $public).name }}
+    {{- end }}
   tls: {}
 {{- end }}
