@@ -1,7 +1,7 @@
 {{- with .Values.quota }}
 # Taille du projet (S, M, L) plus la part du pod git et des agents, calculées
-# par le backend. Le stockage ne compte que la classe des données clients : le
-# pod git et l'espace temporaire des services code n'y sont pas.
+# par le backend. L'espace de travail des services code (emptyDir) n'est pas
+# compté dans le stockage.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -13,5 +13,5 @@ spec:
   hard:
     limits.memory: {{ .memory | quote }}
     requests.cpu: {{ .cpu | quote }}
-    {{ required "persistence.clientsStorageClass est requis avec quota" $.Values.persistence.clientsStorageClass }}.storageclass.storage.k8s.io/requests.storage: {{ .storage | quote }}
+    requests.storage: {{ .storage | quote }}
 {{- end }}

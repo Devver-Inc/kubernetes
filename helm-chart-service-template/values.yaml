@@ -21,14 +21,16 @@ image:
 agent: false
 agentImage: "ghcr.io/devver-inc/deploy-agent:sha-b8aa7a6"
 
-# Espace de travail d'un service code (builds, caches) : volume NFS temporaire,
-# créé et supprimé avec le pod. storageClass vient de l'ApplicationSet.
+# Espace de travail d'un service code (builds, caches) : emptyDir sur le disque
+# applicatif du worker. Au-delà de sizeLimit, Kubernetes expulse le pod et
+# l'agent refait tout. limit = emptyDir + couche du conteneur et logs.
 workspace:
-  size: 5Gi
-  storageClass: ""
+  sizeLimit: 10Gi
+  request: 2Gi
+  limit: 12Gi
 
-# Disque du nœud utilisable hors volumes (couche du conteneur, logs). Au-delà
-# de la limite, Kubernetes expulse le pod.
+# Services image : disque du nœud utilisable hors volumes (couche du conteneur,
+# logs). Au-delà de la limite, Kubernetes expulse le pod.
 ephemeralStorage:
   request: 128Mi
   limit: 2Gi

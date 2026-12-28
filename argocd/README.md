@@ -34,7 +34,7 @@ argocd/
 | −5 | `argocd` (ArgoCD se gère lui-même) |
 | −4 | `external-secrets` |
 | −3 | `platform-secrets` (namespaces, stores Vault, secrets de la stack, repos Argo), `csi-driver-nfs` |
-| −2 | `argocd-image-updater` (non bloquant), `storage` : StorageClass `nfs-<org>-<env>` (par défaut, `Retain`) `nfs-<org>-<env>-clients` (données clients, `Delete`) et `nfs-<org>-<env>-ephemeral` (builds des services code, `Delete`) sur le partage du cluster |
+| −2 | `argocd-image-updater` (non bloquant), `storage` : StorageClass `nfs-<org>-<env>` (par défaut, `Retain`) et `nfs-<org>-<env>-clients` (données clients, `Delete`) sur le partage du cluster |
 | −1 | `cert-manager` |
 | 0 | `cert-manager-issuers`, `traefik-middlewares`, `external-dns` (désactivé) |
 | 1 | `kasten` (désactivé), `kube-prometheus-stack` (non bloquant, [supervision](../monitoring/README.md)) |
@@ -99,9 +99,10 @@ créée avant ce changement garde l'ancienne classe.
 ### Stockage des services code
 
 Un service code (`agent: true`) n'a pas de volume persistant : `/app` (builds,
-caches) est un volume temporaire en `nfs-<org>-<env>-ephemeral`, créé et
-supprimé avec le pod. L'agent refait les builds depuis le pod git. Cette classe
-n'est pas comptée dans le quota de stockage du projet.
+caches) est un `emptyDir` sur le disque applicatif du worker
+(`/var/lib/kubelet`, `worker_extra_disk_size` de cluster-k8s-deployment), hors
+quota de stockage du projet. Si le pod est recréé, l'agent refait les builds
+depuis le pod git.
 
 ### Images dont la source a changé
 

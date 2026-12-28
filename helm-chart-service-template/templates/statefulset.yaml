@@ -108,12 +108,12 @@ spec:
               {{- with .Values.resources.requests }}
               {{- toYaml . | nindent 14 }}
               {{- end }}
-              ephemeral-storage: {{ .Values.ephemeralStorage.request }}
+              ephemeral-storage: {{ .Values.agent | ternary .Values.workspace.request .Values.ephemeralStorage.request }}
             limits:
               {{- with .Values.resources.limits }}
               {{- toYaml . | nindent 14 }}
               {{- end }}
-              ephemeral-storage: {{ .Values.ephemeralStorage.limit }}
+              ephemeral-storage: {{ .Values.agent | ternary .Values.workspace.limit .Values.ephemeralStorage.limit }}
           {{- if not .Values.agent }}
           securityContext:
             allowPrivilegeEscalation: false
@@ -135,18 +135,12 @@ spec:
       {{- if or .Values.agent .Values.shm.sizeLimit }}
       volumes:
         {{- if .Values.agent }}
-        # Builds et caches : refaits depuis le pod git s'ils sont perdus. Le
-        # volume NFS est créé avec le pod et supprimé avec lui ; il survit au
-        # redémarrage du conteneur.
+        # Builds et caches, sur le disque applicatif du worker : gardés au
+        # redémarrage du conteneur, refaits depuis le pod git si le pod est
+        # recréé.
         - name: workspace
-          ephemeral:
-            volumeClaimTemplate:
-              spec:
-                accessModes: ["ReadWriteOnce"]
-                storageClassName: {{ required "workspace.storageClass est requis avec agent" .Values.workspace.storageClass | quote }}
-                resources:
-                  requests:
-                    storage: {{ .Values.workspace.size | quote }}
+          emptyDir:
+            sizeLimit: {{ .Values.workspace.sizeLimit }}
         {{- end }}
         {{- if .Values.shm.sizeLimit }}
         - name: shm
