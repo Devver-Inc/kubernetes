@@ -22,6 +22,11 @@
 {{- printf "%s-clients" (include "root.storageClass" .) -}}
 {{- end }}
 
+{{/* StorageClass de l'espace de travail des services code (volume supprimé avec le pod) */}}
+{{- define "root.ephemeralStorageClass" -}}
+{{- printf "%s-ephemeral" (include "root.storageClass" .) -}}
+{{- end }}
+
 {{/*
 syncPolicy commune. Usage : include "root.syncPolicy" (dict "prune" true "opts" (list "ServerSideApply=true"))
 */}}

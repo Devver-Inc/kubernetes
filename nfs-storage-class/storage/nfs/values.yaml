@@ -19,3 +19,8 @@ mountPermissions: ""
 clients:
   enabled: false
   storageClassName: ""
+
+# StorageClass de l'espace de travail des services code (reclaimPolicy Delete).
+ephemeral:
+  enabled: false
+  storageClassName: ""

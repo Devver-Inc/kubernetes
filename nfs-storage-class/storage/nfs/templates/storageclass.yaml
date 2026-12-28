@@ -1,10 +1,13 @@
 {{- /*
-Deux StorageClass sur le même partage NFS, mêmes options de montage :
+Trois StorageClass sur le même partage NFS, mêmes options de montage :
 - storageClassName (par défaut du cluster) : plateforme (minio, logto, mongo...),
   reclaimPolicy Retain : un volume supprimé par erreur reste sur le NAS.
 - clients.storageClassName : bases des projets clients (client-services),
   reclaimPolicy Delete : supprimer une base efface aussi son dossier sur le NAS
   (le driver nfs.csi.k8s.io supprime le sous-dossier du volume). Voir #42.
+- ephemeral.storageClassName : espace de travail des services code, supprimé
+  avec le pod. Classe à part pour ne pas compter dans le quota de stockage du
+  projet, qui porte sur la classe des clients.
   DeleteVolume ne reçoit pas les mountOptions de la classe : sans elles, le
   driver monte en NFSv4 avec verrous et le NAS refuse ("No such file or
   directory", constaté sur devver-dev). Elles lui sont passées par le Secret
@@ -15,16 +18,21 @@ Deux StorageClass sur le même partage NFS, mêmes options de montage :
 {{- if .Values.clients.enabled -}}
 {{- $classes = append $classes (dict "name" (required "clients.storageClassName est requis" .Values.clients.storageClassName) "default" false "reclaim" "Delete" "deleteSecret" true) -}}
 {{- end -}}
-{{- if .Values.clients.enabled }}
+{{- if .Values.ephemeral.enabled -}}
+{{- $classes = append $classes (dict "name" (required "ephemeral.storageClassName est requis" .Values.ephemeral.storageClassName) "default" false "reclaim" "Delete" "deleteSecret" true) -}}
+{{- end -}}
+{{- range $classes }}
+{{- if .deleteSecret }}
 apiVersion: v1
 kind: Secret
 metadata:
-  name: {{ .Values.clients.storageClassName }}-mount-options
-  namespace: {{ .Release.Namespace }}
+  name: {{ .name }}-mount-options
+  namespace: {{ $.Release.Namespace }}
 type: Opaque
 stringData:
   mountOptions: {{ join "," $mountOptions | quote }}
 ---
+{{- end }}
 {{- end }}
 {{- range $i, $c := $classes }}
 {{- if $i }}

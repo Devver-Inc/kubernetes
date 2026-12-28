@@ -50,6 +50,7 @@ spec:
           rbac:
             policy.csv: |
               p, backend-api, applications, *, */*, allow
+              p, backend-api, logs, get, */*, allow
         server:
           ingress:
             enabled: true

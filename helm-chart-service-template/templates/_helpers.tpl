@@ -12,7 +12,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{- define "service-template.labels" -}}
-helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{ include "service-template.selectorLabels" . }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 project: {{ .Values.project.id | quote }}

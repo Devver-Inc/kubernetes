@@ -17,6 +17,9 @@ spec:
         clients:
           enabled: true
           storageClassName: {{ include "root.clientsStorageClass" . }}
+        ephemeral:
+          enabled: true
+          storageClassName: {{ include "root.ephemeralStorageClass" . }}
         nfs:
           server: {{ required "nfs.server est requis" .Values.nfs.server }}
           share: {{ required "nfs.share est requis" .Values.nfs.share }}

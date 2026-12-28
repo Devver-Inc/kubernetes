@@ -7,6 +7,10 @@ metadata:
     {{- include "app-template.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  # L'ancien pod s'arrête avant le nouveau : les deux ensemble dépasseraient le
+  # quota du namespace, et partageraient le même volume.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "app-template.selectorLabels" . | nindent 6 }}
@@ -82,15 +86,10 @@ spec:
         volumeMounts:
         - name: {{ include "app-template.pvcNameApp" . }}
           mountPath: {{ .Values.persistence.app.mountPath }}
-        - name: {{ include "app-template.pvcNameRoot" . }}
-          mountPath: {{ .Values.persistence.root.mountPath }}
         {{- end }}
       {{- if .Values.persistence.enabled }}
       volumes:
       - name: {{ include "app-template.pvcNameApp" . }}
         persistentVolumeClaim:
           claimName: {{ include "app-template.pvcNameApp" . }}
-      - name: {{ include "app-template.pvcNameRoot" . }}
-        persistentVolumeClaim:
-          claimName: {{ include "app-template.pvcNameRoot" . }}
       {{- end }}

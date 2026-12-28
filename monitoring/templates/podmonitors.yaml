@@ -37,3 +37,20 @@ spec:
       honorLabels: true
       {{- end }}
 {{- end }}
+---
+# Services code des projets clients : mesures du tableau de bord du backend, qui
+# compte 120 mesures par heure (30 s). Pod git exclu : il n'a pas ce label.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: client-agents
+spec:
+  namespaceSelector:
+    any: true
+  selector:
+    matchLabels:
+      devver.app/agent: "true"
+  podMetricsEndpoints:
+    - port: api
+      path: /metrics
+      interval: 30s

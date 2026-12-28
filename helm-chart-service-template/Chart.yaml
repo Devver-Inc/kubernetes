@@ -1,5 +1,5 @@
 apiVersion: v2
 name: service-template
-description: Un service d'un projet client (base du catalogue ou image du client) en StatefulSet
+description: Un service d'un projet client (image Docker ou code) en StatefulSet
 type: application
-version: 0.1.0
+version: 0.2.0

@@ -46,6 +46,8 @@ spec:
               # supprimer la base efface ses données sur le NAS.
               - name: persistence.storageClass
                 value: {{ include "root.clientsStorageClass" . | quote }}
+              - name: workspace.storageClass
+                value: {{ include "root.ephemeralStorageClass" . | quote }}
         - repoURL: {{ .Values.git.clientDeployment.repoURL }}
           targetRevision: {{ .Values.git.clientDeployment.revision }}
           ref: values

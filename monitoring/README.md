@@ -46,6 +46,7 @@ supervision ne gèle pas le déploiement du cluster. Namespace : `devver-monitor
 | Traefik | PodMonitor `traefik` | requêtes, codes, latence par service (donc par projet client) |
 | Argo CD | PodMonitor `argocd` | état des Applications (`argocd_app_info`) |
 | cert-manager | PodMonitor `cert-manager` | expiration des certificats |
+| Services code des clients | PodMonitor `client-agents` | mémoire, CPU et état de chaque déploiement (tableau de bord du backend) |
 | External Secrets | PodMonitor `external-secrets` | synchro des secrets Vault |
 
 **Pas encore collecté** : etcd, kube-scheduler, kube-controller-manager et

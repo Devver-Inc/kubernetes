@@ -47,7 +47,7 @@ secrets:
 
 # Configuration du conteneur (OS Linux complet ou application)
 container:
-  image: "ghcr.io/devver-inc/deploy-agent:2.2.0"  # Image du conteneur (OS Linux ou application)
+  image: "ghcr.io/devver-inc/deploy-agent:sha-b8aa7a6"  # pod git ; même version que agentImage du chart des services
   port: 80  # Port exposé par le conteneur
   type: "app"
   command: []
@@ -57,14 +57,22 @@ container:
   # le Secret Vault (env > envFrom). DEVVER_SECRET vient de Vault (secrets.enabled).
   env:
     NODE_ENV: "production"
-    DEVVER_WIDGET_URL: "https://cdn.jsdelivr.net/gh/Devver-Inc/overlay@main/public/devver-overlay.iife.js"
-  
+
 # Qui peut joindre les ports de l'agent (NetworkPolicy, avec project.id).
-# Sur RKE2, Traefik tourne dans kube-system.
 network:
-  traefikNamespace: "kube-system"
   backendNamespace: "devver-backend-service"
   gitGatewayNamespace: "devver-git-gateway"
+  # Réseaux internes fermés aux pods des clients (nœuds, NAS, pods, services).
+  blockedCidrs:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 100.64.0.0/10
+    - 169.254.0.0/16
+
+# ResourceQuota du namespace, écrit par le backend ; vide = pas de quota.
+# ex. { memory: 5632Mi, cpu: 1125m, storage: 25Gi }
+quota: {}
 
 # Configuration des ressources
 resources:
@@ -82,10 +90,8 @@ persistence:
     size: "10Gi"
     mountPath: "/app"
     storageClass: nfs-devver-prod
-  root:
-    size: "5Gi"
-    mountPath: "/root"
-    storageClass: nfs-devver-prod
+  # Classe des données des services, comptée dans le quota (ApplicationSet).
+  clientsStorageClass: ""
 
 # Configuration du nombre de replicas
 replicaCount: 1
@@ -98,6 +104,3 @@ ports:
 # Labels et sélecteurs additionnels
 labels: {}
 annotations: {}
-
-
-  
