@@ -62,4 +62,20 @@ spec:
               {{- with .Values.dnsTarget }}
               external-dns.alpha.kubernetes.io/target: {{ . }}
               {{- end }}
+        # Webhook GitHub de argocd-client-deployment : un nouveau service client
+        # est vu dès le commit, sans attendre la relecture de git (3 min).
+        # Hôte à part : argocd.<domaine>/api/webhook est celui d'argocd-server,
+        # qui ne rafraîchit pas les ApplicationSets.
+        applicationSet:
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            hostname: argocd-appset.{{ $domain }}
+            tls: true
+            annotations:
+              traefik.ingress.kubernetes.io/router.entrypoints: websecure
+              cert-manager.io/cluster-issuer: letsencrypt-cloudflare
+              {{- with .Values.dnsTarget }}
+              external-dns.alpha.kubernetes.io/target: {{ . }}
+              {{- end }}
   {{- include "root.syncPolicy" (dict "prune" false "opts" (list "ServerSideApply=true")) | nindent 2 }}
