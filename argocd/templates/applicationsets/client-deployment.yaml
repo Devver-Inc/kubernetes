@@ -54,8 +54,6 @@ spec:
                 value: {{ .Values.dnsTarget | quote }}
               - name: persistence.app.storageClass
                 value: {{ include "root.storageClass" . | quote }}
-              - name: persistence.root.storageClass
-                value: {{ include "root.storageClass" . | quote }}
               - name: container.env.DEVVER_GIT_GATEWAY_PUBLIC_KEY
                 value: {{ .Values.gitGateway.publicKey | quote }}
         - repoURL: {{ .Values.git.clientDeployment.repoURL }}

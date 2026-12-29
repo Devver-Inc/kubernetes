@@ -1,9 +1,15 @@
-# Entrée : le namespace du projet (agent, autres services) et le backend
-# (tunnel devver connect). Les autres projets du cluster n'y ont pas accès.
+{{- $name := include "service-template.name" . }}
+{{- $public := list }}
+{{- range .Values.ports }}
+{{- if or .host .hostRegexp }}{{ $public = append $public .name }}{{ end }}
+{{- end }}
+# Service code : Traefik (port public), backend et Prometheus (API).
+# Image : Traefik (ports publics), backend (tunnel devver connect), tous les
+# services code du projet, et les images qui la citent dans leurs links.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "service-template.name" . }}
+  name: {{ $name }}
   namespace: {{ include "service-template.namespace" . }}
   labels:
     {{- include "service-template.labels" . | nindent 4 }}
@@ -13,9 +19,43 @@ spec:
       {{- include "service-template.selectorLabels" . | nindent 6 }}
   policyTypes:
     - Ingress
+  {{- if .Values.ports }}
   ingress:
+    {{- if $public }}
     - from:
-        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.network.traefikNamespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rke2-traefik
+      ports:
+        {{- range $public }}
+        - port: {{ . }}
+        {{- end }}
+    {{- end }}
+    - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: {{ .Values.network.backendNamespace }}
+        {{- if .Values.agent }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.network.monitoringNamespace }}
+        {{- else }}
+        - podSelector:
+            matchLabels:
+              devver.app/agent: "true"
+        - podSelector:
+            matchLabels:
+              link.devver.app/{{ $name }}: "true"
+        {{- end }}
+      ports:
+        {{- if .Values.agent }}
+        - port: api
+        {{- else }}
+        {{- range .Values.ports }}
+        - port: {{ .name }}
+        {{- end }}
+        {{- end }}
+  {{- end }}

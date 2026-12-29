@@ -37,6 +37,9 @@ spec:
           helm:
             valueFiles:
               - {{ `'$values/{{path}}/values.yaml'` }}
+              # Optionnel : anciennes URLs (legacyHosts), voir le chart.
+              - {{ `'$values/{{path}}/hosts.yaml'` }}
+            ignoreMissingValueFiles: true
             parameters:
               - name: cluster.org
                 value: {{ .Values.cluster.org | quote }}

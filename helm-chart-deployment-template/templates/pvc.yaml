@@ -13,19 +13,4 @@ spec:
   resources:
     requests:
       storage: {{ .Values.persistence.app.size }}
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: {{ include "app-template.pvcNameRoot" . }}
-  namespace: {{ include "app-template.namespace" . }}
-  labels:
-    {{- include "app-template.labels" . | nindent 4 }}
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: {{ .Values.persistence.root.storageClass | default "nfs-devver-prod" }}
-  resources:
-    requests:
-      storage: {{ .Values.persistence.root.size }}
 {{- end }}

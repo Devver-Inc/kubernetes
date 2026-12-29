@@ -28,7 +28,9 @@ Le chart déploie les ressources Kubernetes suivantes :
 | `Deployment` | Déploiement de l'application avec le nombre de replicas configuré |
 | `Service` | Service ClusterIP exposant le port 80 |
 | `Ingress` | Ingress TLS via Traefik avec certificat Let's Encrypt (DNS CloudFlare) |
-| `PersistentVolumeClaim` | Deux volumes persistants (`/app` et `/root`) via Longhorn |
+| `PersistentVolumeClaim` | Volume persistant `/app` (dépôts git du projet) |
+| `ResourceQuota` | Taille du projet, si `quota` est défini |
+| `NetworkPolicy` | Entrée du pod git ; sortie du projet vers Internet seulement (réseau interne fermé) |
 | `Secret` | Credentials pour le pull d'images depuis un registry privé |
 
 L'URL d'accès générée suit le format : `https://<organisation>.<projet>.<domaine>`
@@ -133,9 +135,6 @@ Définir les mêmes valeurs pour `requests` et `limits`.
 | `persistence.app.size` | `10Gi` | Taille du volume monté sur `/app` |
 | `persistence.app.mountPath` | `/app` | Répertoire de montage dans le conteneur |
 | `persistence.app.storageClass` | `longhorn` | Classe de stockage Kubernetes |
-| `persistence.root.size` | `5Gi` | Taille du volume monté sur `/root` |
-| `persistence.root.mountPath` | `/root` | Répertoire de montage dans le conteneur |
-| `persistence.root.storageClass` | `longhorn` | Classe de stockage Kubernetes |
 
 ### Réplication
 

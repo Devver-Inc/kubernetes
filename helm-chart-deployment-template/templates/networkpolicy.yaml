@@ -1,5 +1,6 @@
 {{- if .Values.project.id }}
-# 80 : previews (Traefik). 8080 : API de l'agent (backend). 22 : git (git-gateway).
+# Pod git. 8080 : API (backend) et téléchargement du code (services code).
+# 22 : push (git-gateway). Rien n'est public.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -17,13 +18,10 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: {{ .Values.network.traefikNamespace }}
-      ports:
-        - port: http
-    - from:
-        - namespaceSelector:
-            matchLabels:
               kubernetes.io/metadata.name: {{ .Values.network.backendNamespace }}
+        - podSelector:
+            matchLabels:
+              devver.app/agent: "true"
       ports:
         - port: api
     - from:
@@ -32,4 +30,59 @@ spec:
               kubernetes.io/metadata.name: {{ .Values.network.gitGatewayNamespace }}
       ports:
         - port: ssh
+---
+# Sortie de tous les pods du projet : DNS, pods du projet (l'entrée de chaque
+# service décide qui passe) et Internet. Le réseau interne, les nœuds et les
+# autres projets sont fermés.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: project-egress
+  namespace: {{ include "app-template.namespace" . }}
+  labels:
+    {{- include "app-template.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - podSelector: {}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml .Values.network.blockedCidrs | nindent 14 }}
+---
+# Les services code demandent au backend la liste de leurs déploiements.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agents-to-backend
+  namespace: {{ include "app-template.namespace" . }}
+  labels:
+    {{- include "app-template.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      devver.app/agent: "true"
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.network.backendNamespace }}
+      ports:
+        - port: 3000
 {{- end }}

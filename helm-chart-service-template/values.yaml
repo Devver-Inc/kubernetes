@@ -1,5 +1,5 @@
-# Un service d'un projet client : base du catalogue (Mongo, Postgres, Valkey)
-# ou image fournie par le client. Un conteneur, un volume optionnel, un Service
+# Un service d'un projet client : image Docker choisie par le client, ou code du
+# client lancé par le deploy-agent (agent: true). Un conteneur, un volume optionnel, un Service
 # headless au même nom. Écrit par le backend dans
 # <cluster>/p-<id>/services/<service>/values.yaml ; l'ApplicationSet
 # client-services ajoute cluster.* et persistence.storageClass.
@@ -16,12 +16,40 @@ image:
   tag: ""
   pullPolicy: IfNotPresent
 
+# true : service code. Le chart fournit l'image, les sondes et l'espace de
+# travail /app ; image et volume sont ignorés.
+agent: false
+agentImage: "ghcr.io/devver-inc/deploy-agent:3.0.0"
+
+# Espace de travail d'un service code (builds, caches) : emptyDir sur le disque
+# applicatif du worker. Au-delà de sizeLimit, Kubernetes expulse le pod et
+# l'agent refait tout. limit = emptyDir + couche du conteneur et logs.
+workspace:
+  sizeLimit: 10Gi
+  request: 2Gi
+  limit: 12Gi
+
+# Services image : disque du nœud utilisable hors volumes (couche du conteneur,
+# logs). Au-delà de la limite, Kubernetes expulse le pod.
+ephemeralStorage:
+  request: 128Mi
+  limit: 2Gi
+
 # Remplacent ENTRYPOINT / CMD de l'image ; vides = ceux de l'image.
 command: []
 args: []
 
 # [{ name: postgres, port: 5432 }] ; le premier sert à la readinessProbe.
+# host ou hostRegexp : le port est public à cet hôte.
 ports: []
+
+# Anciennes URLs servies par le premier port public, en plus de host/hostRegexp :
+# déploiements d'avant la 3.0.0 (<id>--<projectId>, sans le service). Écrits à la
+# migration dans hosts.yaml, à côté du values.yaml que le backend réécrit.
+legacyHosts: []
+
+# Images du projet que ce service peut joindre. Un service code les joint toutes.
+links: []
 
 # Env non secret.
 env: {}
@@ -59,5 +87,7 @@ persistence:
 
 network:
   backendNamespace: "devver-backend-service"
+  traefikNamespace: "kube-system"   # RKE2
+  monitoringNamespace: "devver-monitoring"
 
 labels: {}

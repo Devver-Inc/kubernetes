@@ -34,7 +34,7 @@ argocd/
 | −5 | `argocd` (ArgoCD se gère lui-même) |
 | −4 | `external-secrets` |
 | −3 | `platform-secrets` (namespaces, stores Vault, secrets de la stack, repos Argo), `csi-driver-nfs` |
-| −2 | `argocd-image-updater` (non bloquant), `storage` : StorageClass `nfs-<org>-<env>` (par défaut, `Retain`) et `nfs-<org>-<env>-clients` (bases clients, `Delete`) sur le partage du cluster |
+| −2 | `argocd-image-updater` (non bloquant), `storage` : StorageClass `nfs-<org>-<env>` (par défaut, `Retain`) et `nfs-<org>-<env>-clients` (données clients, `Delete`) sur le partage du cluster |
 | −1 | `cert-manager` |
 | 0 | `cert-manager-issuers`, `traefik-middlewares`, `external-dns` (désactivé) |
 | 1 | `kasten` (désactivé), `kube-prometheus-stack` (non bloquant, [supervision](../monitoring/README.md)) |
@@ -95,6 +95,14 @@ supprime une base, le PV et son dossier sur le NAS sont supprimés (#42). La
 plateforme (minio, logto, mongo-db) reste sur la classe par défaut, en
 `Retain`. Le `storageClassName` d'un StatefulSet ne se modifie pas : une base
 créée avant ce changement garde l'ancienne classe.
+
+### Stockage des services code
+
+Un service code (`agent: true`) n'a pas de volume persistant : `/app` (builds,
+caches) est un `emptyDir` sur le disque applicatif du worker
+(`/var/lib/kubelet`, `worker_extra_disk_size` de cluster-k8s-deployment), hors
+quota de stockage du projet. Si le pod est recréé, l'agent refait les builds
+depuis le pod git.
 
 ### Images dont la source a changé
 

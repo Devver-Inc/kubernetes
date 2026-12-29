@@ -1,0 +1,40 @@
+{{- $name := include "service-template.name" . }}
+{{- $public := list }}
+{{- range .Values.ports }}
+{{- if or .host .hostRegexp }}{{ $public = append $public . }}{{ end }}
+{{- end }}
+{{- if $public }}
+# Hôtes en *.preview.<domaine>, couverts par le certificat wildcard (chart
+# preview/). Le nom doit rester celui du service : le tableau de bord du
+# backend attribue le trafic avec p-<projectId>-<nom>-….
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "service-template.namespace" . }}
+  annotations:
+    # Le Traefik de RKE2 (--providers.kubernetescrd.ingressClass=traefik)
+    # ignore les IngressRoute* sans cette annotation.
+    kubernetes.io/ingress.class: traefik
+  labels:
+    {{- include "service-template.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    {{- range $public }}
+    - kind: Rule
+      match: {{ if .host }}Host(`{{ .host }}`){{ else }}HostRegexp(`{{ .hostRegexp }}`){{ end }}
+      services:
+        - name: {{ $name }}
+          port: {{ .name }}
+    {{- end }}
+    {{- range .Values.legacyHosts }}
+    - kind: Rule
+      match: Host(`{{ . }}`)
+      services:
+        - name: {{ $name }}
+          port: {{ (first $public).name }}
+    {{- end }}
+  tls: {}
+{{- end }}

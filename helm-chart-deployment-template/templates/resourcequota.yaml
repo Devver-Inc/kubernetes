@@ -1,0 +1,17 @@
+{{- with .Values.quota }}
+# Taille du projet (S, M, L) plus la part du pod git et des agents, calculées
+# par le backend. L'espace de travail des services code (emptyDir) n'est pas
+# compté dans le stockage.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: project
+  namespace: {{ include "app-template.namespace" $ }}
+  labels:
+    {{- include "app-template.labels" $ | nindent 4 }}
+spec:
+  hard:
+    limits.memory: {{ .memory | quote }}
+    requests.cpu: {{ .cpu | quote }}
+    requests.storage: {{ .storage | quote }}
+{{- end }}

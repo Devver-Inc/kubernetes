@@ -9,6 +9,9 @@ metadata:
 spec:
   serviceName: {{ $name }}
   replicas: 1
+  # OrderedReady garde un pod bloqué (mauvais tag d'image) et n'applique pas
+  # sa correction.
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       {{- include "service-template.selectorLabels" . | nindent 6 }}
@@ -19,15 +22,30 @@ spec:
     metadata:
       labels:
         {{- include "service-template.labels" . | nindent 8 }}
+        {{- if .Values.agent }}
+        devver.app/agent: "true"
+        {{- end }}
+        {{- /* Lu par la NetworkPolicy de chaque service cité. */}}
+        {{- range .Values.links }}
+        link.devver.app/{{ . }}: "true"
+        {{- end }}
     spec:
       automountServiceAccountToken: false
       # Sinon Kubernetes injecte <SERVICE>_PORT=tcp://… pour chaque Service du
       # namespace, ce qui casse les images qui lisent une variable de ce nom.
       enableServiceLinks: false
       terminationGracePeriodSeconds: 60
+      {{- if .Values.agent }}
+      imagePullSecrets:
+        - name: ghcr-secret
+      {{- end }}
       containers:
         - name: service
+          {{- if .Values.agent }}
+          image: {{ .Values.agentImage | quote }}
+          {{- else }}
           image: "{{ required "image.repository est requis" .Values.image.repository }}:{{ required "image.tag est requis" .Values.image.tag }}"
+          {{- end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- with .Values.command }}
           command:
@@ -63,6 +81,20 @@ spec:
                 command:
                   {{- toYaml . | nindent 18 }}
           {{- end }}
+          {{- if .Values.agent }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: api
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: api
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 4
+          {{- else }}
           {{- with .Values.ports }}
           readinessProbe:
             tcpSocket:
@@ -70,15 +102,28 @@ spec:
             periodSeconds: 10
             failureThreshold: 6
           {{- end }}
-          {{- with .Values.resources }}
-          resources:
-            {{- toYaml . | nindent 12 }}
           {{- end }}
+          resources:
+            requests:
+              {{- with .Values.resources.requests }}
+              {{- toYaml . | nindent 14 }}
+              {{- end }}
+              ephemeral-storage: {{ .Values.agent | ternary .Values.workspace.request .Values.ephemeralStorage.request }}
+            limits:
+              {{- with .Values.resources.limits }}
+              {{- toYaml . | nindent 14 }}
+              {{- end }}
+              ephemeral-storage: {{ .Values.agent | ternary .Values.workspace.limit .Values.ephemeralStorage.limit }}
+          {{- if not .Values.agent }}
           securityContext:
             allowPrivilegeEscalation: false
-          {{- if or .Values.volume.path .Values.shm.sizeLimit }}
+          {{- end }}
+          {{- if or .Values.agent .Values.volume.path .Values.shm.sizeLimit }}
           volumeMounts:
-            {{- if .Values.volume.path }}
+            {{- if .Values.agent }}
+            - name: workspace
+              mountPath: /app
+            {{- else if .Values.volume.path }}
             - name: data
               mountPath: {{ .Values.volume.path }}
             {{- end }}
@@ -87,14 +132,24 @@ spec:
               mountPath: /dev/shm
             {{- end }}
           {{- end }}
-      {{- if .Values.shm.sizeLimit }}
+      {{- if or .Values.agent .Values.shm.sizeLimit }}
       volumes:
+        {{- if .Values.agent }}
+        # Builds et caches, sur le disque applicatif du worker : gardés au
+        # redémarrage du conteneur, refaits depuis le pod git si le pod est
+        # recréé.
+        - name: workspace
+          emptyDir:
+            sizeLimit: {{ .Values.workspace.sizeLimit }}
+        {{- end }}
+        {{- if .Values.shm.sizeLimit }}
         - name: shm
           emptyDir:
             medium: Memory
             sizeLimit: {{ .Values.shm.sizeLimit }}
+        {{- end }}
       {{- end }}
-  {{- if .Values.volume.path }}
+  {{- if and .Values.volume.path (not .Values.agent) }}
   volumeClaimTemplates:
     - metadata:
         name: data

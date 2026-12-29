@@ -88,10 +88,6 @@ Create the PVC name
 {{- define "app-template.pvcNameApp" -}}
 {{- printf "%s-app" (include "app-template.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end }}
-{{/* Explicit PVC name for `root` */}}
-{{- define "app-template.pvcNameRoot" -}}
-{{- printf "%s-root" (include "app-template.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end }}
 {{/*
 Chemin Vault (relatif au mount KV) des secrets de ce namespace :
 <org>/<env>/clients/<namespace>
