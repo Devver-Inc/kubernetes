@@ -1,0 +1,33 @@
+# Secret partagé avec le webhook GitHub, ajouté à argocd-secret (creationPolicy
+# Merge : le Secret appartient à Argo CD). Sans lui, Argo CD accepte un appel
+# non signé.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: argocd-webhook
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    {{- include "platform-secrets.labels" . | nindent 4 }}
+spec:
+  refreshInterval: {{ .Values.refreshInterval }}
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: vault-platform
+  target:
+    name: argocd-secret
+    creationPolicy: Merge
+    template:
+      engineVersion: v2
+      metadata:
+        labels:
+          # Argo CD ne lit argocd-secret qu'avec ce label.
+          app.kubernetes.io/part-of: argocd
+        annotations:
+          {{- include "platform-secrets.vaultCheck" . | nindent 10 }}
+  data:
+    - secretKey: webhook.github.secret
+      remoteRef:
+        key: {{ include "platform-secrets.prefix" . }}/argocd
+        property: webhook_github_secret
