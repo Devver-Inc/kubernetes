@@ -19,7 +19,7 @@ image:
 # true : service code. Le chart fournit l'image, les sondes et l'espace de
 # travail /app ; image et volume sont ignorés.
 agent: false
-agentImage: "ghcr.io/devver-inc/deploy-agent:3.0.1"
+agentImage: "ghcr.io/devver-inc/deploy-agent:3.0.2"
 
 # Espace de travail d'un service code (builds, caches) : emptyDir sur le disque
 # applicatif du worker. Au-delà de sizeLimit, Kubernetes expulse le pod et
