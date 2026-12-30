@@ -110,7 +110,7 @@ spec:
   entryPoints:
     - {{ .Values.entryPoint }}
   routes:
-    - match: {{ printf "Host(`%s`) && Method(`POST`) && Path(`/api/tunnel`)" $api | quote }}
+    - match: {{ printf "Host(`%s`) && Method(`POST`) && PathRegexp(`^/api/+tunnel/*$`)" $api | quote }}
       priority: 100
       middlewares:
         - name: {{ if eq .Values.publicCreate "jwt" }}opentunnel-auth{{ else }}opentunnel-deny{{ end }}
@@ -129,8 +129,9 @@ spec:
     # /api/tunnel/:id/connect. Le site vitrine d'OpenTunnel n'est pas exposé :
     # toute autre URL de share.<domaine> répond 404 (aucune route Traefik).
     # POST /api/tunnel exclu : si la route de création est invalide (plugin non
-    # chargé), la création est refusée au lieu de passer sans contrôle.
-    - match: {{ printf "Host(`%s`) && PathPrefix(`/api/`) && !(Method(`POST`) && Path(`/api/tunnel`))" $api | quote }}
+    # chargé), la création est refusée au lieu de passer sans contrôle. Le
+    # serveur ignore les « / » en trop : /api/tunnel/ crée aussi un tunnel.
+    - match: {{ printf "Host(`%s`) && PathPrefix(`/api/`) && !(Method(`POST`) && PathRegexp(`^/api/+tunnel/*$`))" $api | quote }}
       priority: 10
       services:
         - name: opentunnel
