@@ -1,5 +1,6 @@
 {{- define "service-template.namespace" -}}
-{{- printf "p-%s" (required "project.id est requis" .Values.project.id) -}}
+{{- if not (regexMatch "^[0-9a-f]{24}$" (toString .Values.project.id)) }}{{ fail "project.id : 24 caractères hexadécimaux attendus" }}{{ end -}}
+{{- printf "p-%s" .Values.project.id -}}
 {{- end }}
 
 {{- define "service-template.name" -}}

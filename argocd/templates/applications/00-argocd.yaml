@@ -49,8 +49,11 @@ spec:
               return hs
           rbac:
             policy.csv: |
-              p, backend-api, applications, *, */*, allow
-              p, backend-api, logs, get, */*, allow
+              p, backend-api, applications, get, clients/*, allow
+              p, backend-api, applications, sync, clients/*, allow
+              p, backend-api, applications, action/external-secrets.io/ExternalSecret/refresh, clients/*, allow
+              p, backend-api, applications, delete/*/Pod/*/*, clients/*, allow
+              p, backend-api, logs, get, clients/*, allow
         server:
           ingress:
             enabled: true

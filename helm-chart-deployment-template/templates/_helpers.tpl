@@ -62,6 +62,7 @@ renommé ; le backend et le git-gateway en déduisent deploy-agent.p-<id>.svc. S
 */}}
 {{- define "app-template.namespace" -}}
 {{- if .Values.project.id -}}
+{{- if not (regexMatch "^[0-9a-f]{24}$" (toString .Values.project.id)) }}{{ fail "project.id : 24 caractères hexadécimaux attendus" }}{{ end -}}
 {{- printf "p-%s" .Values.project.id -}}
 {{- else -}}
 {{- printf "%s-%s" (lower .Values.organization.name) (lower .Values.project.name) | trunc 63 | trimSuffix "-" }}

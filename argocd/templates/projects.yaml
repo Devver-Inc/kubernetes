@@ -33,7 +33,24 @@ spec:
     - {{ .Values.git.clientDeployment.repoURL }}
   destinations:
     - server: https://kubernetes.default.svc
-      namespace: "*"
+      namespace: "p-*"
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace
+      name: "p-*"
+  # Ce que créent les deux charts clients. Pod et ReplicaSet n'y sont pas créés,
+  # mais Argo CD masque de l'arbre d'une Application les types absents d'ici, et
+  # le backend y lit les pods.
+  namespaceResourceWhitelist:
+    - { group: "", kind: ServiceAccount }
+    - { group: "", kind: Service }
+    - { group: "", kind: PersistentVolumeClaim }
+    - { group: "", kind: ResourceQuota }
+    - { group: "", kind: Pod }
+    - { group: "apps", kind: Deployment }
+    - { group: "apps", kind: ReplicaSet }
+    - { group: "apps", kind: StatefulSet }
+    - { group: "networking.k8s.io", kind: NetworkPolicy }
+    - { group: "traefik.io", kind: IngressRoute }
+    - { group: "external-secrets.io", kind: SecretStore }
+    - { group: "external-secrets.io", kind: ExternalSecret }
