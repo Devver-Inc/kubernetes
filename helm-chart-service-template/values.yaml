@@ -14,6 +14,8 @@ name: ""
 image:
   repository: ""
   tag: ""
+  # Une image privée déjà présente sur le nœud n'est pas donnée à un projet sans
+  # login : le kubelet le vérifie (imagePullCredentialsVerificationPolicy).
   pullPolicy: IfNotPresent
 
 # true : service code. Le chart fournit l'image, les sondes et l'espace de
@@ -62,6 +64,11 @@ secretEnv:
   refreshInterval: 15m
   # SecretStore du namespace, créé par le chart du projet (deploy-agent).
   secretStore: vault
+
+# Logins des registres privés du projet (config Docker complète), écrits par le
+# backend dans clients/<namespace>/<vaultKey>. Vide = image publique.
+registryAuth:
+  vaultKey: ""
 
 # Commande lancée après le démarrage du conteneur (ex. rs.initiate de Mongo).
 # Elle doit être idempotente : elle repasse à chaque redémarrage du pod.

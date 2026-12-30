@@ -38,6 +38,9 @@ spec:
       {{- if .Values.agent }}
       imagePullSecrets:
         - name: ghcr-secret
+      {{- else if .Values.registryAuth.vaultKey }}
+      imagePullSecrets:
+        - name: {{ $name }}-registry
       {{- end }}
       containers:
         - name: service
