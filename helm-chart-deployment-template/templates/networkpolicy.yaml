@@ -31,6 +31,20 @@ spec:
       ports:
         - port: ssh
 ---
+# Entrée fermée pour tous les pods du projet : chaque service ouvre ses propres
+# ports (helm-chart-service-template), un pod sans policy reste injoignable.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: {{ include "app-template.namespace" . }}
+  labels:
+    {{- include "app-template.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
 # Sortie de tous les pods du projet : DNS, pods du projet (l'entrée de chaque
 # service décide qui passe) et Internet. Le réseau interne, les nœuds et les
 # autres projets sont fermés.

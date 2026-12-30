@@ -1,0 +1,42 @@
+{{- range $namespace, $policies := .Values.namespaces }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: {{ $namespace }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+{{- range $name, $policy := $policies }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-{{ $name }}
+  namespace: {{ $namespace }}
+spec:
+  podSelector:
+    {{- if $policy.selector }}
+    matchLabels:
+      {{- toYaml $policy.selector | nindent 6 }}
+    {{- else }} {}
+    {{- end }}
+  policyTypes:
+    - Ingress
+  ingress:
+    {{- range $policy.ingress }}
+    - ports:
+        {{- range .ports }}
+        - { port: {{ . }}, protocol: TCP }
+        {{- end }}
+      {{- with .from }}
+      from:
+        {{- range . }}
+        - {{- toYaml (required (printf "peer inconnu : %s" .) (index $.Values.peers .)) | nindent 10 }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}
