@@ -29,11 +29,6 @@ peers:
       matchLabels: { kubernetes.io/metadata.name: devver-git-gateway }
     podSelector:
       matchLabels: { app: git-gateway }
-  uptimeKuma:
-    namespaceSelector:
-      matchLabels: { kubernetes.io/metadata.name: devver-uptime-kuma }
-    podSelector:
-      matchLabels: { app: uptime-kuma }
   logto:
     namespaceSelector:
       matchLabels: { kubernetes.io/metadata.name: devver-logto }
@@ -133,8 +128,9 @@ namespaces:
     mongodb:
       selector: { app: mongodb }
       ingress:
-        # uptimeKuma : sonde TCP.
-        - { from: [backend, uptimeKuma], ports: [27017] }
+        # Pas Uptime Kuma : sa sonde MongoDB exécute des commandes, et la base
+        # n'a pas de mot de passe.
+        - { from: [backend], ports: [27017] }
 
   devver-opentunnel:
     opentunnel:

@@ -13,7 +13,7 @@ Ferme l'entrée des namespaces de la plateforme, puis ouvre seulement les flux l
 | Logto | 3001, 3002 | Traefik |
 | Postgres de Logto | 5432 | Logto |
 | MinIO | 9000 ; 9001 (console) | Traefik ; backend sur 9000 |
-| MongoDB | 27017 | backend, Uptime Kuma |
+| MongoDB | 27017 | backend |
 | OpenTunnel | 8443, 8080 | Traefik |
 | MySQL d'OpenTunnel | 3306 | OpenTunnel |
 | Uptime Kuma | 3001 | Traefik |

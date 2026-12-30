@@ -99,6 +99,10 @@ spec:
           # avec son secret dans Vault : voir monitoring/README.md.
 
         grafana:
+          # Role au lieu de ClusterRole : sinon Grafana, public, lit tous les
+          # Secrets du cluster.
+          rbac:
+            namespaced: true
           # Identifiants admin dans Vault : kubernetes-cluster/<org>/<env>/grafana
           # (admin_user / admin_password, généré par la pipeline), Secret
           # grafana-admin créé par platform-secrets (vague -3).
@@ -132,6 +136,7 @@ spec:
                 memory: 192Mi
             dashboards:
               folderAnnotation: grafana_folder
+              searchNamespace: devver-monitoring
               provider:
                 foldersFromFilesStructure: true
           resources:
