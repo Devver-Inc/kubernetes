@@ -38,6 +38,9 @@ spec:
       {{- if .Values.agent }}
       imagePullSecrets:
         - name: ghcr-secret
+      {{- else if .Values.registryAuth.vaultKey }}
+      imagePullSecrets:
+        - name: {{ $name }}-registry
       {{- end }}
       containers:
         - name: service
@@ -46,7 +49,7 @@ spec:
           {{- else }}
           image: "{{ required "image.repository est requis" .Values.image.repository }}:{{ required "image.tag est requis" .Values.image.tag }}"
           {{- end }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          imagePullPolicy: {{ .Values.agent | ternary "IfNotPresent" .Values.image.pullPolicy }}
           {{- with .Values.command }}
           command:
             {{- toYaml . | nindent 12 }}
