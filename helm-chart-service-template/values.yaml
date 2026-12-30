@@ -14,9 +14,9 @@ name: ""
 image:
   repository: ""
   tag: ""
-  # Always : sinon une image privée déjà présente sur le nœud démarrerait dans
-  # un autre projet, sans login. Seul le manifeste est relu si rien n'a changé.
-  pullPolicy: Always
+  # Une image privée déjà présente sur le nœud n'est pas donnée à un projet sans
+  # login : le kubelet le vérifie (imagePullCredentialsVerificationPolicy).
+  pullPolicy: IfNotPresent
 
 # true : service code. Le chart fournit l'image, les sondes et l'espace de
 # travail /app ; image et volume sont ignorés.
