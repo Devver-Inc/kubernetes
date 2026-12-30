@@ -30,7 +30,7 @@ Le chart déploie les ressources Kubernetes suivantes :
 | `Ingress` | Ingress TLS via Traefik avec certificat Let's Encrypt (DNS CloudFlare) |
 | `PersistentVolumeClaim` | Volume persistant `/app` (dépôts git du projet) |
 | `ResourceQuota` | Taille du projet, si `quota` est défini |
-| `NetworkPolicy` | Entrée du pod git ; sortie du projet vers Internet seulement (réseau interne fermé) |
+| `NetworkPolicy` | Entrée fermée par défaut ; entrée du pod git ; sortie du projet vers Internet seulement (réseau interne fermé) |
 | `Secret` | Credentials pour le pull d'images depuis un registry privé |
 
 L'URL d'accès générée suit le format : `https://<organisation>.<projet>.<domaine>`

@@ -1,0 +1,3 @@
+# Entrée fermée par défaut dans les namespaces de la plateforme (chart local
+# network-policies/). Après platform-secrets, qui crée les namespaces.
+{{ include "root.stackApp" (dict "ctx" $ "name" "network-policies" "wave" "1" "path" "network-policies" "namespace" "kube-system" "storage" false "nonBlocking" true) }}

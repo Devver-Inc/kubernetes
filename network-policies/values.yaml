@@ -1,0 +1,180 @@
+# Entrée des namespaces de la plateforme : tout est fermé, sauf ce qui est listé
+# ici. La sortie n'est pas filtrée. Les projets clients ont leurs propres
+# policies (helm-chart-deployment-template, helm-chart-service-template).
+
+# Sources réutilisables, citées dans « from ».
+peers:
+  traefik:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: kube-system }
+    podSelector:
+      matchLabels: { app.kubernetes.io/name: rke2-traefik }
+  prometheus:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: devver-monitoring }
+    podSelector:
+      matchLabels: { app.kubernetes.io/name: prometheus }
+  grafana:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: devver-monitoring }
+    podSelector:
+      matchLabels: { app.kubernetes.io/name: grafana }
+  backend:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: devver-backend-service }
+    podSelector:
+      matchLabels: { app: backend-service }
+  gitGateway:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: devver-git-gateway }
+    podSelector:
+      matchLabels: { app: git-gateway }
+  uptimeKuma:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: devver-uptime-kuma }
+    podSelector:
+      matchLabels: { app: uptime-kuma }
+  logto:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: devver-logto }
+    podSelector:
+      matchLabels: { app: logto }
+  opentunnel:
+    namespaceSelector:
+      matchLabels: { kubernetes.io/metadata.name: devver-opentunnel }
+    podSelector:
+      matchLabels: { app: opentunnel }
+  # Services code des projets clients (label « project » posé par le chart client).
+  clientAgents:
+    namespaceSelector:
+      matchExpressions:
+        - { key: project, operator: Exists }
+    podSelector:
+      matchLabels: { devver.app/agent: "true" }
+
+# namespace -> policy -> pods visés (selector, {} = tous) et entrées autorisées.
+# ports : ports du CONTENEUR, pas du Service.
+# from absent = toutes les sources : réservé aux webhooks d'admission, appelés
+# par l'API server depuis l'adresse d'un nœud.
+namespaces:
+  # Les autres pods d'Argo CD ont les policies du chart argo-cd (additives).
+  argocd: {}
+
+  cert-manager:
+    metrics:
+      selector: {}
+      ingress:
+        - { from: [prometheus], ports: [9402] }
+    webhook:
+      selector: { app.kubernetes.io/name: webhook }
+      ingress:
+        - { ports: [10250] }
+
+  external-secrets-system:
+    metrics:
+      selector: {}
+      ingress:
+        - { from: [prometheus], ports: [8080] }
+    webhook:
+      selector: { app.kubernetes.io/name: external-secrets-webhook }
+      ingress:
+        - { ports: [10250] }
+
+  devver-backend-service:
+    backend-service:
+      selector: { app: backend-service }
+      ingress:
+        - { from: [traefik, gitGateway, clientAgents], ports: [3000] }
+
+  devver-frontend-app:
+    frontend-app:
+      selector: { app: frontend-app }
+      ingress:
+        - { from: [traefik], ports: [80] }
+
+  devver-landing-page:
+    landing-page:
+      selector: { app: landing-page }
+      ingress:
+        - { from: [traefik], ports: [80] }
+
+  devver-documentation-app:
+    documentation-app:
+      selector: { app: documentation-app }
+      ingress:
+        - { from: [traefik], ports: [5173] }
+
+  devver-git-gateway:
+    git-gateway:
+      selector: { app: git-gateway }
+      ingress:
+        - { from: [traefik], ports: [2222] }
+
+  devver-logto:
+    logto:
+      selector: { app: logto }
+      ingress:
+        # 3001 : connexion, et clés publiques lues par le plugin jwt de Traefik.
+        # 3002 : console d'administration.
+        - { from: [traefik], ports: [3001, 3002] }
+    logto-postgres:
+      selector: { app: logto-postgres }
+      ingress:
+        - { from: [logto], ports: [5432] }
+
+  devver-minio:
+    minio:
+      selector: { app: minio }
+      ingress:
+        - { from: [traefik], ports: [9000, 9001] }
+        - { from: [backend], ports: [9000] }
+
+  devver-mongodb:
+    mongodb:
+      selector: { app: mongodb }
+      ingress:
+        # uptimeKuma : sonde TCP.
+        - { from: [backend, uptimeKuma], ports: [27017] }
+
+  devver-opentunnel:
+    opentunnel:
+      selector: { app: opentunnel }
+      ingress:
+        - { from: [traefik], ports: [8443, 8080] }
+    opentunnel-mysql:
+      selector: { app: opentunnel-mysql }
+      ingress:
+        - { from: [opentunnel], ports: [3306] }
+
+  devver-uptime-kuma:
+    uptime-kuma:
+      selector: { app: uptime-kuma }
+      ingress:
+        - { from: [traefik], ports: [3001] }
+
+  # node-exporter est en hostNetwork : une NetworkPolicy ne s'y applique pas.
+  devver-monitoring:
+    prometheus:
+      selector: { app.kubernetes.io/name: prometheus }
+      ingress:
+        # backend : tableaux de bord des projets.
+        - { from: [prometheus, grafana, backend], ports: [9090] }
+        - { from: [prometheus], ports: [8080] }
+    alertmanager:
+      selector: { app.kubernetes.io/name: alertmanager }
+      ingress:
+        - { from: [prometheus, grafana], ports: [9093] }
+        - { from: [prometheus], ports: [8080] }
+    grafana:
+      selector: { app.kubernetes.io/name: grafana }
+      ingress:
+        - { from: [traefik, prometheus], ports: [3000] }
+    kube-state-metrics:
+      selector: { app.kubernetes.io/name: kube-state-metrics }
+      ingress:
+        - { from: [prometheus], ports: [8080] }
+    # Webhook d'admission et métriques, sur le même port.
+    prometheus-operator:
+      selector: { app.kubernetes.io/name: kube-prometheus-stack-prometheus-operator }
+      ingress:
+        - { ports: [10250] }
