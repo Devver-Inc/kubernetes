@@ -40,7 +40,6 @@ Sondes configurées dans l'interface (tags : frontend, backend, auth, storage, d
 | Backend API | https://app.devver.app/api/ (keyword `"statusCode":404`, réponse NestJS) | backend, prod |
 | Logto / Logto (auth) | https://logto.devver.app/api/status, https://auth.devver.app/api/status | auth, prod |
 | MinIO API / Console | https://minio-api.devver.app/minio/health/live, https://minioc.devver.app/ | storage, prod |
-| MongoDB | TCP `mongodb.devver-mongodb.svc.cluster.local:27017` | database, prod |
 | ArgoCD | https://argocd.devver.app/healthz | infra |
 | Kasten K10 | https://kasten.devver.app/k10/ | infra, backup |
 
