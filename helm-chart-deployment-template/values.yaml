@@ -63,6 +63,7 @@ network:
   backendNamespace: "devver-backend-service"
   gitGatewayNamespace: "devver-git-gateway"
   # Réseaux internes fermés aux pods des clients (nœuds, NAS, pods, services).
+  # Même liste dans helm-chart-service-template/values.yaml.
   blockedCidrs:
     - 10.0.0.0/8
     - 172.16.0.0/12
