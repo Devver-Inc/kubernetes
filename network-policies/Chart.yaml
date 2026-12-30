@@ -1,0 +1,5 @@
+apiVersion: v2
+name: network-policies
+description: NetworkPolicies des namespaces de la plateforme (entrée fermée par défaut)
+type: application
+version: 0.1.0
