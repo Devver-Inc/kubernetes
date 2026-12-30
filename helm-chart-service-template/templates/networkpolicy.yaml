@@ -6,11 +6,16 @@
 # Service code : Traefik (port public), backend et Prometheus (API).
 # Image : Traefik (ports publics), backend (tunnel devver connect), tous les
 # services code du projet, et les images qui la citent dans leurs links.
+# Sortie : mêmes règles que project-egress (chart du projet), répétées ici car
+# rien n'ordonne les deux Applications à la création et à la suppression.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: {{ $name }}
   namespace: {{ include "service-template.namespace" . }}
+  annotations:
+    # Créée avant le pod, supprimée après lui.
+    argocd.argoproj.io/sync-wave: "-1"
   labels:
     {{- include "service-template.labels" . | nindent 4 }}
 spec:
@@ -19,6 +24,25 @@ spec:
       {{- include "service-template.selectorLabels" . | nindent 6 }}
   policyTypes:
     - Ingress
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - podSelector: {}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml .Values.network.blockedCidrs | nindent 14 }}
   {{- if .Values.ports }}
   ingress:
     {{- if $public }}

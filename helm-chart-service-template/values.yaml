@@ -96,5 +96,12 @@ network:
   backendNamespace: "devver-backend-service"
   traefikNamespace: "kube-system"   # RKE2
   monitoringNamespace: "devver-monitoring"
+  # Même liste que network.blockedCidrs du chart du projet.
+  blockedCidrs:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 100.64.0.0/10
+    - 169.254.0.0/16
 
 labels: {}
